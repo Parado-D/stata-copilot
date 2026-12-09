@@ -4,6 +4,39 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0]
+
+### Added — a web panel, not just tools
+
+DeepSeek Harness gets a **Stata panel**: a sidebar entry and a main pane where a person runs code
+against the same session the agent uses.
+
+- `panel/index.js` — the host half: `GET /stata-copilot/api/state`, `POST …/run`, `POST …/break`,
+  `GET …/graph`, `GET …/history`. It builds one `Session` lazily (engine + policy + ledger) and
+  reclaims it after ten idle minutes. Routes are registered on `webServer`, so nothing is served
+  when the bundle runs on a host without the web stack.
+- `client.js` — the browser half, a hand-written lazy-CJS bundle (no build step): overview, a run
+  box with Ctrl+Enter, run history, and a graph pane. Chinese and English follow the host locale.
+- `test/panel.mjs` — routes exercised with a fake `ctx` and fake `req`/`res`; 22 checks, no Stata
+  needed.
+
+### Changed
+
+- `main` is now `panel/index.js` (the plugin); the MCP server moved to `bin/`. The loader row for
+  the panel keeps the **bare** package specifier `stata-copilot`, because the client-module
+  scanner attaches a browser half only to the row whose specifier is exactly the package name —
+  a subpath row (`stata-copilot/panel`) is silently skipped. The MCP row
+  (`@deepseek-ai/dsh-mcp-client`) is unchanged and still starts `bin/stata-copilot.mjs`.
+- `exports` gained `./panel` (the plugin) and `./server` (the JSON-RPC server, previously `.`).
+- `package.json` gained the `dsh.client` block, `dsh.platforms`, and an optional
+  `@deepseek-ai/cordis` peer.
+
+### Fixed
+
+- The panel forwarded `python: null` (and `stataHome`/`stataExe`) into `createEngine`; the pystata
+  engine's defaults only apply to `undefined`, so a null python became `spawn(null)` and every run
+  failed with `ERR_INVALID_ARG_TYPE`. Settings are now passed only when configured.
+
 ## [0.5.2]
 
 ### Added — discovery, and a way to say where Stata is

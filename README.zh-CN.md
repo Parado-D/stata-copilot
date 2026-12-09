@@ -321,6 +321,34 @@ Stata 对最糟的错误是沉默的。下面这些全是**能跑完**的程序�
 
 DSH 用户不用手动放：bundle 里已经带了这一行（`skill-filesystem` 的 `bundledSkillDir`）。
 
+## 网页面板（DeepSeek Harness）
+
+除了 MCP 工具，bundle 还挂第二张面孔：Harness Web UI 里的 **Stata 面板**——侧栏一个入口，
+主区一个工作台。人在这里跑代码，用的是 agent 同一个会话；系数直接读成 b/se/t/p，读的也是同一本台账。
+
+```
+侧栏「Stata」→ 概览 / 运行 / 历史 / 关于
+GET  /stata-copilot/api/state     会话、Stata 版本、引擎、策略、cwd
+POST /stata-copilot/api/run       {"code","cwd","timeout"} → 输出、估计值、耗时
+POST /stata-copilot/api/break     打断正在跑的命令
+GET  /stata-copilot/api/graph     上一次运行产出的 PNG
+GET  /stata-copilot/api/history   某个项目的台账
+```
+
+`cordis.patch.yml` 挂两行：
+
+| 行 | 说明符 | 作用 |
+|---|---|---|
+| `stata-copilot` | **裸包名** | 宿主路由 + 浏览器端 bundle |
+| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | 给 agent 的 16 个 MCP 工具 |
+
+第一行必须保持裸包名：客户端模块扫描只把浏览器半侧挂到「说明符恰为包名」的那一行上，
+子路径导出（`stata-copilot/panel`）会被静默跳过。所以 `main` 指向插件（`panel/index.js`），
+MCP 服务经 `bin/` 启动。
+
+面板与 agent 共用一个引擎、一个策略档：`guarded` 下两边都拦 `erase`／`!`／`shell`。
+没装 Stata 的机器也能看到面板——它会说清楚去哪儿找过 Stata，而不是启动失败。
+
 ## 配置
 
 | 参数 | 环境变量 | 默认 |

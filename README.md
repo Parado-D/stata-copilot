@@ -377,6 +377,37 @@ table → figure → audit. Drop the folder into your client's skills directory 
 `.agents/skills/`, or the DSH skill path) and the agent follows it when the user asks for an
 analysis rather than a one-off command.
 
+## Web panel (DeepSeek Harness)
+
+The bundle mounts a second surface besides the MCP tools: a **Stata panel** in the Harness web
+UI — a sidebar entry and a main pane where a person runs code against the same session the agent
+uses, sees the coefficients as b/se/t/p, and reads the same ledger.
+
+```
+sidebar「Stata」→ 概览 / 运行 / 历史 / 关于
+GET  /stata-copilot/api/state     session, Stata build, driver, policy, cwd
+POST /stata-copilot/api/run       {"code", "cwd", "timeout"}  → output, estimates, ms
+POST /stata-copilot/api/break     interrupt the running command
+GET  /stata-copilot/api/graph     a PNG produced by the last run
+GET  /stata-copilot/api/history   the ledger rows of one project
+```
+
+Install it with the bundle (`dsh plugin add …`); `cordis.patch.yml` mounts two rows:
+
+| row | specifier | what it does |
+|---|---|---|
+| `stata-copilot` | the bare package name | host routes + the browser bundle |
+| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | the 16 MCP tools for the agent |
+
+The first row must keep the **bare** specifier: the client-module scanner attaches a package's
+browser half only to the loader row whose specifier is exactly the package name, never to a
+subpath export such as `stata-copilot/panel`. That is why `main` points at the plugin
+(`panel/index.js`) and the MCP server is reached through `bin/`.
+
+The panel and the agent share one engine and one policy mode, so a `guarded` session refuses
+`erase` / `!` / `shell` in both places. A machine without Stata still gets the panel; it reports
+where Stata was looked for instead of failing to boot.
+
 ## Configuration
 
 | Flag | Env | Default |
@@ -425,7 +456,9 @@ src/parsers/*.mjs       transcripts → numbers (macros, model, profile, distrib
 src/lib/*.mjs           text/image content helpers, schema validation
 src/config.mjs          flags + env + --help, all from one table
 src/errors.mjs          frozen error codes and the MCP error result shape
-cordis.patch.yml        DSH carrier bundle: mounts the MCP client row for this package
+cordis.patch.yml        DSH carrier bundle: the panel row (bare specifier) + the MCP client row
+panel/index.js          web panel host half: /stata-copilot/api/{state,run,break,graph,history}
+client.js               web panel browser half: a hand-written lazy-CJS bundle, no build step
 examples/paper/         numbered chapters (import → clean → describe → model → figures) + driver
 examples/jobs.mjs       the client view of a background job: submit, poll, log, kill, list
 ```
@@ -436,7 +469,7 @@ touches three; neither requires editing the protocol. See `docs/EXTENDING.md` fo
 ## Development
 
 ```bash
-npm test                  # contracts (45) + offline (50) — no Stata needed
+npm test                  # contracts (58) + offline (50) + panel (22) — no Stata needed
 npm run test:contracts    # structural checks only: module graph, tool definitions, config
 npm run test:stata        # live Stata session over HTTP, 48 assertions
 npm run test:pystata      # live standalone engine, 13 assertions (needs --stata-home + python)

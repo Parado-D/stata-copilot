@@ -1,11 +1,12 @@
 # stata-copilot — DSH carrier bundle patch layer
 #
-# This package is a CARRIER bundle: it ships no DSH plugin of its own. It mounts
-# exactly one loader row — an MCP client entry — and that row starts this
-# package's own MCP server as a child process:
+# This package mounts TWO rows: the MCP server that gives an agent Stata tools,
+# and the web panel that gives the person the same session. They are independent
+# on purpose — a machine without Stata still gets a panel that says where Stata
+# was looked for, and an agent-only host never serves the panel.
 #
-#   stata_job_submit / stata_job_status / ... → mcp__stata__stata_run
-#   (every tool the server registers shows up as mcp__stata__<tool>)
+#   row 1  stata-copilot        → 侧栏「Stata」+ 面板（/stata-copilot/api）+ 浏览器 bundle
+#   row 2  stata-copilot-mcp    → mcp__stata__stata_run, mcp__stata__stata_model, ...
 #
 # `@deepseek-ai/dsh-mcp-client` is the OFFICIAL in-box MCP bridge shipped with
 # DeepSeek Harness. It lives inside app.asar and the loader resolves it from the
@@ -71,3 +72,18 @@
           initialDelayMs: 500
           maxDelayMs: 30000
           maxAttempts: 10
+
+    # The graphical half. Same policy mode as the MCP row, so a panel run and an
+    # agent run gate identically; `cwd` is the panel's default project directory.
+    #
+    # This row's specifier must stay the BARE package name (`stata-copilot`): the
+    # client-module scanner attaches a package's browser bundle only to the row
+    # whose specifier is exactly the bare name, and never to a subpath export.
+    # `main` therefore points at this plugin, not at the MCP server.
+    - id: stata-copilot
+      name: "stata-copilot"
+      config:
+        mode: guarded
+        driver: auto
+        timeoutMs: 120000
+        cwd: !!js process.getBuiltinModule('node:os').homedir()
