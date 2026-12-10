@@ -1,5 +1,6 @@
 import path from 'node:path';
 
+import { diagnose } from '../errors-catalog.mjs';
 import { text } from '../lib/content.mjs';
 
 export default {
@@ -28,6 +29,12 @@ export default {
           : job.state === 'timedout'
             ? 'Killed by its timeout. Raise stata_job_submit.timeout only if the work is genuinely that long.'
             : 'Killed on request.';
-    return { content: [text({ ...job, hint })] };
+    return { content: [text({
+      ...job,
+      diagnosis: job.state === 'failed' || job.state === 'timedout'
+        ? diagnose(job.failure?.message ?? job.failure?.code ?? '', job.returnCode ?? job.failure?.returnCode ?? null)
+        : undefined,
+      hint,
+    })] };
   },
 };

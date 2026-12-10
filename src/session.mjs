@@ -9,6 +9,7 @@
  */
 
 import { EngineError } from './errors.mjs';
+import { withDiagnosis } from './errors-catalog.mjs';
 import { Ledger } from './ledger.mjs';
 import { MODES, checkCwd, checkPolicy } from './policy.mjs';
 import { truncate } from './lib/content.mjs';
@@ -152,11 +153,16 @@ export class Session {
     this.state.lastGraphs = result.graphs;
     this.state.lastRun = { tool, at: new Date().toISOString(), success: result.success };
     const out = truncate(result.output, this.maxOutputChars);
+    // The diagnosis travels with the payload, not only with the transcript: an
+    // agent reads `diagnosis.fixes` without having to know Stata's error table.
+    const diagnosis = result.success ? null : withDiagnosis({ success: false, returnCode: result.returnCode, error: result.error }).diagnosis;
     await this.ledger.record(
       {
         tool,
         ok: result.success,
         returnCode: result.returnCode,
+        errorCode: diagnosis?.code ?? null,
+        file: file ?? null,
         ms: elapsedMs,
         cwd: cwd ?? null,
         code: truncate(code, 400).value,
@@ -164,7 +170,7 @@ export class Session {
       },
       { cwd, persist: this.persistLedger },
     );
-    return {
+    return withDiagnosis({
       success: result.success,
       returnCode: result.returnCode,
       output: out.value,
@@ -187,6 +193,6 @@ export class Session {
             error: dataError,
           }
         : null,
-    };
+    });
   }
 }

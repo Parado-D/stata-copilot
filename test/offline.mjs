@@ -8,6 +8,7 @@
  */
 
 import { createServer } from '../src/server.mjs';
+import path from 'node:path';
 import { createTools } from '../src/tools/index.mjs';
 import { checkPolicy } from '../src/policy.mjs';
 import {
@@ -139,7 +140,7 @@ const unknownProto = await server.handle({ jsonrpc: '2.0', id: 2, method: 'initi
 check('unknown protocol falls back to latest', unknownProto.result.protocolVersion === '2025-06-18');
 
 const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
-check('tools/list returns every tool', list.result.tools.length === 16, list.result.tools.length);
+check('tools/list returns every tool', list.result.tools.length === 18, list.result.tools.length);
 check('every tool has inputSchema', list.result.tools.every((t) => t.inputSchema.type === 'object'));
 
 const notif = await server.handle({ jsonrpc: '2.0', method: 'notifications/initialized' });
@@ -213,6 +214,52 @@ const ciRow = parseCoefficientRows('ROW||weight| 1.746559158| .6413537894| 0.467
 check('interval columns parse', Math.abs(ciRow.ciLo - 0.4674482) < 1e-9 && Math.abs(ciRow.ciHi - 3.0256701) < 1e-9, ciRow);
 const omittedRow = parseCoefficientRows('ROW||o.weight| 0| 0')[0];
 check('o. prefix marks an omitted coefficient', omittedRow.omitted === true && omittedRow.term === 'weight', omittedRow);
+
+console.log('lessons');
+const { LessonStore } = await import('../src/lessons.mjs');
+const { mkdtemp } = await import('node:fs/promises');
+const { tmpdir } = await import('node:os');
+const lessonDir = await mkdtemp(path.join(tmpdir(), 'stata-lessons-'));
+const store = new LessonStore({ cwd: lessonDir });
+const added = await store.add({
+  title: 'merge key type mismatch between CLDS waves',
+  problem: 'merge reported r(106) because id was str in one wave and long in the other',
+  fix: 'destring id, replace before the merge; check with stata_profile_data first',
+  code: 'destring id, replace\nmerge 1:1 id using wave2.dta',
+  tags: ['Merge', 'Destring'],
+  errorCode: 106,
+});
+check('a lesson is stored', added.added === true && added.lesson.tags.includes('merge'), added.lesson);
+const duplicate = await store.add({
+  title: 'Merge key type mismatch between CLDS waves!',
+  problem: 'same thing again, long enough problem text',
+  fix: 'destring',
+});
+check('an identical title is not stored twice', duplicate.added === false && duplicate.duplicateOf === added.lesson.id, duplicate);
+const hits = await store.search('merge key destring');
+check('search finds the lesson by latin keywords', hits.length === 1 && hits[0].id === added.lesson.id, hits);
+const cjk = await store.add({
+  title: '面板数据里 reshape 后变量名带后缀',
+  problem: 'reshape wide 之后 reshape long 找不到 id，返回 r(111)',
+  fix: 'reshape long 之前先 rename 回统一前缀',
+  tags: ['reshape', 'panel'],
+});
+const cjkHits = await store.search('面板 reshape');
+check('search finds it by chinese bigrams too', cjkHits.some((hit) => hit.id === cjk.lesson.id), cjkHits.map((h) => h.title));
+await store.get(added.lesson.id);
+const reloaded = new LessonStore({ cwd: lessonDir });
+const persisted = await reloaded.get(added.lesson.id);
+check('use count persists across reloads', persisted.uses === 2, persisted.uses);
+const drafts = await store.suggestDrafts([
+  { file: '40-model.do', ok: false, error: 'variable price not found', returnCode: 111, at: '2026-01-01T00:00:00Z' },
+  { file: '40-model.do', ok: true, returnCode: 0, at: '2026-01-01T00:05:00Z' },
+  { file: '10-import.do', ok: false, error: 'file not found', returnCode: 601, at: '2026-01-01T00:00:00Z' },
+]);
+check('a failure→success pair becomes a draft', drafts.length === 1 && drafts[0].file === '40-model.do' && drafts[0].errorCode === 111, drafts);
+check('LESSONS.md mirror is written', (await (await import('node:fs/promises')).readdir(path.join(lessonDir, '.stata-copilot'))).includes('LESSONS.md'), lessonDir);
+const lessonsTool = await registry.call('stata_lessons', { cwd: lessonDir, query: 'merge' });
+const lessonsPayload = JSON.parse(lessonsTool.content[0].text);
+check('stata_lessons is reachable over the protocol', lessonsPayload.hits.length === 1 && lessonsPayload.hits[0].uses >= 1, lessonsPayload);
 
 console.log('');
 if (failures.length === 0) {

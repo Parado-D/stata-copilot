@@ -12,7 +12,8 @@ Never report a number that exists only in a transcript.
 ## Tools you have
 
 `stata_status` · `stata_profile_data` · `stata_run` · `stata_run_do` · `stata_model` ·
-`stata_results` · `stata_graphs` · `stata_break` · `stata_history`
+`stata_results` · `stata_graphs` · `stata_break` · `stata_history` · `stata_lint` ·
+`stata_signature` · `stata_job_*` · `stata_lessons` · `stata_lesson_add`
 
 ## Step 0 — check the session before promising anything
 
@@ -194,6 +195,20 @@ Run `stata_history` and compare against the files:
       have the fingerprints.
 
 If a check fails, fix the do-file and re-run — do not hand-edit an output file.
+
+## Step 7 — close the loop: search lessons, then write one
+
+Before writing tricky Stata (merges across waves, panel reshaping, `suest`,
+destring keys), call `stata_lessons {query}` — the project may already know.
+After fixing something non-obvious, call `stata_lesson_add` **in the same turn**:
+
+- `problem` is the symptom as it appeared (the command, the `r(code)`), not a summary;
+- `fix` is the cause and the change — the part the diagnosis could not know;
+- `code` is the after version, so a future run can copy it.
+
+`stata_lessons {drafts: true}` lists do-files that failed and later succeeded; each
+is a lesson waiting for its cause. Do not write a lesson for a one-off (a typo you
+fixed in ten seconds) — the store earns its place by not being noise.
 
 ## Reporting to the user
 

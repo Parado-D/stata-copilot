@@ -165,7 +165,7 @@ Stata/SE 会按 SE 加载，而不是死等 MP 的 `mp-64.dll`。
 Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过（许可证、`sysuse`、
 系数与 HTTP 引擎一致、`r(111)` 保留、忙状态、break、break 后会话可用）。
 
-## 工具（16 个）
+## 工具（18 个）
 
 | 工具 | 用途 |
 |---|---|
@@ -185,6 +185,24 @@ Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过�
 | `stata_job_log` | 作业此刻正在写的日志。 |
 | `stata_job_kill` | 停掉作业，保留已有的日志。 |
 | `stata_job_list` | 某个工作目录下记录过的作业，新的在前。 |
+| `stata_lessons` | 查这个项目自己的心得库（问题→原因→可用片段）：写棘手的 Stata 之前先查；`drafts:true` 把“先失败后成功”的台账记录变成心得草稿。 |
+| `stata_lesson_add` | 修好一个不显然的问题后立刻记一条，下一次会话就能查到。 |
+
+## 失败会带诊断，心得会积累
+
+每次失败都带回 `diagnosis`：返回码叫什么、常见机制是什么、真正管用的两三个动作是什么，另有 `errorCode` 供程序分支；不在目录里的返回码会明说“没见过”，不臆测。
+
+```text
+> stata_run { code: "merge 1:1 id using wave2.dta" }
+  success false · r(109)
+  diagnosis: type mismatch —— 一边的 id 是字符串，另一边是数值
+    1. describe 相关变量；destring, replace 可把“看起来是数字”的字符串转成数值
+    2. 合并前先把两侧键的类型对齐
+```
+
+心得库落在 `<项目>/.stata-copilot/lessons.json`（另生成可读的 `LESSONS.md` 镜像）。`stata_lessons` 按字段加权检索（中文按二元组，标题权重最高），命中也算一次复用——反复有用的心得会排得更前，没人看的会自动退后。`stata_lesson_add` 一次调用写一条。
+
+二者合起来闭环：运行 → 失败 → 诊断告诉你这是哪一类错误 → 修 → 把“为什么”写下来（诊断不可能知道这个）→ 下一次会话先检索，不再踩同一个坑。
 
 ## 一次会话长什么样
 
@@ -378,7 +396,7 @@ GET  /stata-copilot/api/history   某个项目的台账
 | 行 | 说明符 | 作用 |
 |---|---|---|
 | `stata-copilot` | **裸包名** | 宿主路由 + 浏览器端 bundle |
-| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | 给 agent 的 16 个 MCP 工具 |
+| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | 给 agent 的 18 个 MCP 工具 |
 
 第一行必须保持裸包名：客户端模块扫描只把浏览器半侧挂到「说明符恰为包名」的那一行上，
 子路径导出（`stata-copilot/panel`）会被静默跳过。所以 `main` 指向插件（`panel/index.js`），

@@ -11,7 +11,7 @@ export default {
   name: 'stata_run_do',
   title: 'Run a .do file',
   description:
-    "Execute an existing do-file. The file must already exist on disk (agents should write the file, not push a giant string through stata_run). cwd defaults to the do-file's folder. Set background:true to run it as a separate Stata process and get a job id back instead of waiting.",
+    "Execute an existing do-file. The file must already exist on disk (agents should write the file, not push a giant string through stata_run). cwd defaults to the do-file's folder. Set background:true to run it as a separate Stata process and get a job id back instead of waiting. A failure carries `diagnosis`; a do-file that fails and later succeeds surfaces as a draft in stata_lessons {drafts:true}.",
   inputSchema: {
     type: 'object',
     properties: {

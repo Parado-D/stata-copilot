@@ -168,14 +168,24 @@ Windows 注册表（`Stata18Do\shell\open\command`）→ 常见目录（含 `D:\
 | `stata_job_log` | `jobId, cwd?, tail?` | `text, exists, log` |
 | `stata_job_kill` | `jobId, cwd?` | 同 status，`state: "killed"` |
 | `stata_job_list` | `cwd?, limit?` | `jobs[]`（记录在 `<cwd>/.stata-copilot/jobs/*.json`） |
+| `stata_lessons` | `query?, id?, tag?, limit?, drafts?, cwd?` | `hits[{id,title,problem,fix,code,tags,errorCode,uses,score}]`；`id` 时取全文并 `uses+1`；`drafts:true` 时给台账里"先失败后成功"的草稿 |
+| `stata_lesson_add` | `title, problem, fix, code?, tags?, errorCode?, cwd?` | `{added, lesson}`；同标题归一化去重 |
 
-**为什么是 16 个而不是 9 个**：前 9 个对应分析循环里的 9 个动作（看状态 → 摸数据 → 估计 →
+**为什么是 18 个而不是 9 个**：前 9 个对应分析循环里的 9 个动作（看状态 → 摸数据 → 估计 →
 取结果 → 看图 → 中断 → 查痕迹）；新增 5 个全部服务于"长任务"这一种真实场景——提交、查状态、
 看日志、杀灭、列举，少一个就得让代理猜（比如只给 submit 不给 log，代理只能靠 status 的尾巴
 判断进度）。v0.4 再加两个，对应"Stata 不报错却算错"这一类失败：`stata_lint` 在命令进入引擎前
 挡下 `if` 命令、`_n` 无排序、重复 `gen`、未定义 local、`missing(a b c)`；`stata_signature`
 把"这次运行有没有动数据"变成一个可引用的指纹（`datasignature`）。工具面向"动作"，不面向
 "功能"：这是数量上限的唯一依据。
+
+**v0.7 的两个心得工具，对应"经验不复用"这一类失败**：错误目录（`src/errors-catalog.mjs`）
+回答"这个 r(code) 是什么、下一步做什么"，随每次失败 payload 返回 `diagnosis`；心得库
+（`src/lessons.mjs` + `stata_lessons`/`stata_lesson_add`）回答"上次这个坑是怎么填的"。
+两者分工明确：目录是**通用的**（22 个返回码，随包发布，所有人一样），心得是**项目的**
+（`.stata-copilot/lessons.json`，属于这份数据、这套变量名）。目录不能写进心得库——它会
+把 22 条通用知识复制进每个项目；心得也不能进目录——它不可泛化。`drafts:true` 扫台账里
+"先失败后成功"的 do 文件，把"该写一条"的提醒放到恰好有素材的位置，而不是靠代理自觉。
 
 **`stata_lint` 的判据来自真实事故**：`l ambiguous abbreviation` 让一个 17 分钟的运行在结尾
 崩掉（`极速版.do` 第 263 行把 `_cons` 误写成 `l`）；`gen wvs = 1 if wvs == .` 让一个复现包在

@@ -4,6 +4,36 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0]
+
+### Added — the project learns: a diagnosis for every failure, and a lesson library
+
+Two tools and two modules, aimed at the failure mode "the same mistake is made
+twice, by two sessions, in the same project".
+
+- **`diagnosis` on every failed run.** `src/errors-catalog.mjs` maps 22 Stata
+  return codes (r(9) … r(2000)) to the mechanism and the two or three moves that
+  actually fix it; a failed payload now carries `errorCode` and `diagnosis`.
+  Unmapped codes say so instead of guessing, and a transport failure is
+  distinguished from a Stata failure.
+- **`stata_lessons` / `stata_lesson_add`.** Per-project lesson store at
+  `<cwd>/.stata-copilot/lessons.json` with a readable `LESSONS.md` mirror.
+  Search is field-weighted (title 3, tags 2, problem 2, fix 1, code 1) and
+  bilingual (Latin words + CJK bigrams); a hit counts as a reuse, so lessons
+  that keep helping rise and ones nobody reads fall. `drafts: true` mines the
+  ledger for do-files that failed and later succeeded and returns them as
+  lesson drafts — the reminder appears where the material is.
+- `stata_status` now reports the lesson library (count, tags, most-used).
+  `stata_job_status` attaches the same diagnosis when a job fails.
+
+### Changed
+
+- `src/session.mjs`: the ledger row records `errorCode` and the do-file path,
+  which is what makes `drafts` possible.
+- Tool count 16 → 18; `test/contracts.mjs` asserts the catalogue shape, and
+  `test/offline.mjs` exercises the store end to end (add, dedupe, Latin and CJK
+  search, reuse counting across reloads, drafts, the markdown mirror).
+
 ## [0.6.1]
 
 ### Added — the do-file comment convention, and a test that enforces it

@@ -60,9 +60,10 @@ const { VERSION, SERVER_INFO } = await import(pathToFileURL(path.join(ROOT, 'src
 const { checkPolicy, checkCwd, MODES } = await import(pathToFileURL(path.join(ROOT, 'src/policy.mjs')).href);
 const { EngineError, ERROR_CODES, errorResult } = await import(pathToFileURL(path.join(ROOT, 'src/errors.mjs')).href);
 const pkg = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(ROOT, 'package.json'), 'utf8'));
+const { ERROR_CATALOG, diagnose, returnCodeFrom } = await import(pathToFileURL(path.join(ROOT, 'src/errors-catalog.mjs')).href);
 
 console.log('tool contracts');
-check('every tool module is registered (16)', TOOL_MODULES.length === 16, TOOL_MODULES.map((t) => t.name));
+check('every tool module is registered (18)', TOOL_MODULES.length === 18, TOOL_MODULES.map((t) => t.name));
 const names = TOOL_MODULES.map((t) => t.name);
 check('tool names unique', new Set(names).size === names.length);
 check('names are lower_snake_case', names.every((n) => /^[a-z][a-z0-9_]{2,40}$/.test(n)), names);
@@ -77,6 +78,18 @@ try {
   rejected = err;
 }
 check('a malformed definition is rejected at startup', rejected?.code === 'TOOL_DEFINITION', rejected?.message);
+
+console.log('lessons and diagnosis');
+check('the error catalog covers the common return codes', Object.keys(ERROR_CATALOG).length >= 20, Object.keys(ERROR_CATALOG).length);
+check('every catalog entry names a cause and a fix', Object.values(ERROR_CATALOG).every((e) => e.title && e.cause && Array.isArray(e.fixes) && e.fixes.length > 0));
+const knownDiagnosis = diagnose('variable x not found', 111);
+check('a known code is diagnosed', knownDiagnosis.known === true && knownDiagnosis.code === 111 && knownDiagnosis.fixes.length > 0, knownDiagnosis);
+const parsedCode = returnCodeFrom('  r(601);\n');
+check('a return code is read from output', parsedCode === 601, parsedCode);
+const unknownDiagnosis = diagnose('something odd happened', 495);
+check('an unmapped code degrades to a generic answer', unknownDiagnosis.code === 495 && unknownDiagnosis.fixes.length > 0 && unknownDiagnosis.known === false, unknownDiagnosis);
+const lessonTools = TOOL_MODULES.filter((t) => t.name.startsWith('stata_lesson'));
+check('both lesson tools exist', lessonTools.length === 2, lessonTools.map((t) => t.name));
 
 const stub = { endpoint: 'http://stub', async status() { return {}; }, async execute() { return { success: true, returnCode: 0, output: '', error: '', graphs: [] }; }, async break() {} };
 const registry = createTools({ engine: stub, mode: 'guarded', persistLedger: false });

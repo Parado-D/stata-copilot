@@ -5,7 +5,7 @@ export default {
   name: 'stata_run',
   title: 'Run Stata code',
   description:
-    'Execute a block of Stata commands in the live session and return structured results: success, return code, output transcript (truncated), generated graphs, and policy warnings. Set `cwd` when the code uses relative paths, and raise `timeout` for bootstrap/simulation loops.',
+    'Execute a block of Stata commands in the live session and return structured results: success, return code, output transcript (truncated), generated graphs, and policy warnings. Set `cwd` when the code uses relative paths, and raise `timeout` for bootstrap/simulation loops. A failure comes back with `diagnosis` (what the r(code) means and the moves that fix it); if the fix was non-obvious, record it with stata_lesson_add.',
   inputSchema: {
     type: 'object',
     properties: {

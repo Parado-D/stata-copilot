@@ -35,6 +35,8 @@ import jobStatus from './job-status.mjs';
 import jobLog from './job-log.mjs';
 import jobKill from './job-kill.mjs';
 import jobList from './job-list.mjs';
+import lessonAdd from './lesson-add.mjs';
+import lessons from './lessons.mjs';
 
 export const TOOL_MODULES = [
   status,
@@ -53,6 +55,8 @@ export const TOOL_MODULES = [
   jobLog,
   jobKill,
   jobList,
+  lessons,
+  lessonAdd,
 ];
 
 const NAME_PATTERN = /^[a-z][a-z0-9_]{2,40}$/;

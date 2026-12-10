@@ -1,4 +1,5 @@
 import { text } from '../lib/content.mjs';
+import { LessonStore } from '../lessons.mjs';
 
 export default {
   name: 'stata_status',
@@ -18,6 +19,7 @@ export default {
   },
   async handler(ctx, { format } = {}) {
     const st = await ctx.engine.status({ format });
+    const lessons = await new LessonStore({ cwd: ctx.config?.cwd ?? process.cwd() }).summary();
     const body = {
       reachable: true,
       endpoint: ctx.engine.endpoint,
@@ -34,6 +36,7 @@ export default {
       setup: st.setup ?? null,
       capabilities: st.capabilities ?? null,
       policy: { mode: ctx.session.mode, roots: ctx.session.roots },
+      lessons,
       raw: format === 'stata' ? st : undefined,
     };
     return { content: [text(body)] };

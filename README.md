@@ -237,6 +237,35 @@ survives the break).
 | `stata_job_log` | The log the job is writing right now. |
 | `stata_job_kill` | Stop a job and keep the log so far. |
 | `stata_job_list` | Jobs recorded under a working directory, newest first. |
+| `stata_lessons` | Search this project's lesson library (problem → cause → working snippet) before writing tricky Stata; `drafts:true` turns a ledger failure→success pair into a lesson draft. |
+| `stata_lesson_add` | Record one lesson right after fixing something non-obvious, so the next run finds it. |
+
+## Lessons and diagnosis
+
+Every failed run comes back with a `diagnosis`: the return code named, the usual
+mechanism, and two or three moves that actually fix it — plus `errorCode` for
+programs to branch on. An unmapped code says so instead of guessing.
+
+```text
+> stata_run { code: "merge 1:1 id using wave2.dta" }
+  success false · r(109)
+  diagnosis: type mismatch — id is str on one side, numeric on the other
+    1. describe the variables involved; destring, replace converts numeric-looking strings
+    2. make both merge keys the same type before merging
+```
+
+Lessons are the part that accumulates. `stata_lessons` searches
+`<project>/.stata-copilot/lessons.json` (with a readable `LESSONS.md` mirror),
+ranked by field-weighted keyword overlap — Chinese bigrams included — and
+`stata_lesson_add` writes one in a single call. The search counts a hit as a
+reuse, so a lesson that keeps helping is visible as such, and a lesson nobody
+reads stops outranking better ones.
+
+The loop the two tools close: run → fail → the diagnosis says what kind of
+failure it is → fix → write down *why*, which the diagnosis cannot know →
+the next session searches first and does not repeat it. `drafts: true` mines the
+run ledger for do-files that failed and later succeeded, so the reminder to write
+something down appears exactly where a lesson exists.
 
 ## A session
 
@@ -440,7 +469,7 @@ Install it with the bundle (`dsh plugin add …`); `cordis.patch.yml` mounts two
 | row | specifier | what it does |
 |---|---|---|
 | `stata-copilot` | the bare package name | host routes + the browser bundle |
-| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | the 16 MCP tools for the agent |
+| `stata-copilot-mcp` | `@deepseek-ai/dsh-mcp-client` | the 18 MCP tools for the agent |
 
 The first row must keep the **bare** specifier: the client-module scanner attaches a package's
 browser half only to the loader row whose specifier is exactly the package name, never to a
@@ -490,6 +519,8 @@ src/server.mjs          JSON-RPC over stdio; the protocol only, no Stata knowled
 src/tools/*.mjs         one file per tool; {name, title, description, inputSchema, handler}
 src/tools/index.mjs     registry: definition checks, argument validation, dispatch
 src/session.mjs         gate → execute → truncate → ledger; the run contract lives here once
+src/errors-catalog.mjs  r(code) → mechanism + the moves that fix it; attached to every failed run
+src/lessons.mjs         the project lesson store: lessons.json + LESSONS.md, weighted bilingual search
 src/jobs.mjs            background jobs: spawn Stata in batch mode, poll, kill, finalise from the log
 src/policy.mjs          safety rules as data (RULES/WARNINGS), modes, cwd allow-list
 src/engines/http.mjs    HTTP adapter for the local service; src/engines/index.mjs registers drivers
