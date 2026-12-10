@@ -358,6 +358,49 @@ Working-directory allow-list: `--root` (repeatable) or `STATA_COPILOT_ROOTS` (pa
 separated). With roots configured, a run whose `cwd` falls outside them is refused. Without roots
 the server trusts the caller and says so in `stata_status`.
 
+## How the do-files are commented
+
+A do-file is read twice: by Stata, and by the coauthor deciding whether to believe it. The second
+reader is who the comments are for, so the convention is enforced, not suggested —
+`test/contracts.mjs` fails when a file breaks it, and `skills/stata-analysis/SKILL.md` states it as a
+rule. `examples/paper/analysis/*.do` is the reference; the skeleton is
+`skills/stata-analysis/templates/do-file-template.do`.
+
+```stata
+* =============================================================================
+* 20-clean.do — 变量构造 / Derived variables
+*
+* 目的   只在这里生成新变量：每个变量一行注释，写清它是什么、为什么这样构造。
+* 产出   output/auto-clean.dta；output/logs/20-clean.log。
+* 文献依据
+*   Wooldridge (2020) Introductory Econometrics, ch. 2 — 右偏的价格取对数是
+*   为了把「百分比变化」读成系数，而不是为了显著性。
+* 运行   依赖 10-import.do；可单独 `do 20-clean.do`。
+* =============================================================================
+
+* # Bookmark #2 — 千磅 / Weight in 1000 lbs
+* 目的：weight 以磅计，系数小到小数点后三位才看得见；换成千磅后系数是
+*       「每多一千磅贵多少美元」，表 2 与图 4 的刻度都更好读。
+* 文献依据：单位变换不改变拟合，只改变系数的量纲（Wooldridge 2020, ch. 2）。
+gen w1000 = weight / 1000
+label variable w1000 "Weight (1000 lbs)"
+```
+
+The six rules:
+
+1. **Header, four fields** — 目的 (what and why here), 产出 (exact files), 文献依据 (source *and* why
+   it applies), 运行 (prerequisites).
+2. **Numbered bookmarks** `* # Bookmark #N`, restarting at `#1` in each file; one block = one
+   decision, and the block's 目的 is the first line under the bookmark.
+3. **Every generated variable** gets a purpose line and a `label variable` — the label is what a
+   published table prints.
+4. **Comments describe intent, never syntax.** If a line needs a comment to explain *what* it does,
+   rewrite the line.
+5. **No commented-out code** — it rots, and it hides which branch actually ran.
+6. **The literature basis is checked, not remembered.** If a step rests on a measurement convention,
+   name the source; if there is none, say `* 文献依据：无先例，按 <reason> 自行设定` instead of
+   inventing a citation.
+
 ## Repro trail
 
 Each `stata_run` / `stata_run_do` / `stata_model` appends one JSON line:

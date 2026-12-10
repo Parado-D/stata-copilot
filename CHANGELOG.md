@@ -4,6 +4,36 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1]
+
+### Added — the do-file comment convention, and a test that enforces it
+
+A do-file is read twice: by Stata, and by whoever has to decide whether to believe the numbers. The
+second reader is who the comments are for, so `skills/stata-analysis/SKILL.md` now states the
+convention as a rule, not a preference:
+
+- a **header** with four fields — 目的 (what this step produces and why here), 产出 (the files it
+  writes), 文献依据 (the measurement source plus one clause on why it applies), 运行 (prerequisites);
+- **numbered bookmarks** `* # Bookmark #N` on every block, each block opening with its 目的;
+- every generated variable carries a **purpose line** and a `label variable` the published table can
+  print;
+- comments describe **intent, never syntax**; no commented-out code;
+- a literature claim that cannot be sourced is written as `* 文献依据：无先例，按 <reason> 自行设定`
+  rather than invented.
+
+`skills/stata-analysis/templates/do-file-template.do` is the skeleton, and
+`examples/paper/analysis/*.do` is now a worked example of all six rules — six files, 25 bookmarks,
+every `gen` labelled.
+
+### Changed
+
+- `test/contracts.mjs` gained a **do-file comment contract** (32 checks): header fields present,
+  bookmarks numbered `1..N` in order, every bookmark names a 目的, every generated variable labelled,
+  the template exists. A refactor that drops a label now fails CI instead of shipping a table that
+  prints `w1000`.
+- The example preambles use `clear` rather than `clear all`: none of them defines a program, and
+  `clear all` also wipes value labels and programs, which `stata_lint` rightly flags.
+
 ## [0.6.0]
 
 ### Added — a web panel, not just tools

@@ -172,6 +172,38 @@ check('row starts this package bin', /bin['"],\s*['"]stata-copilot\.mjs/.test(pa
 check('row ships inert-safe on purpose', /failOnStartupError:\s*false/.test(patch));
 check('bin entry matches the patch', pkg.bin?.['stata-copilot'] === 'bin/stata-copilot.mjs');
 
+console.log('do-file comment contracts');
+// A do-file is read twice: by Stata and by whoever has to check the numbers.
+// The second reader depends on the header and the bookmarks, so they are a
+// contract, not a style preference. examples/paper/analysis is the reference.
+const analysisDir = join(ROOT, 'examples', 'paper', 'analysis');
+const doFiles = (await readdir(analysisDir)).filter((f) => f.endsWith('.do')).sort();
+check('the reference analysis has do-files to check', doFiles.length >= 5, doFiles);
+
+const headerOf = (text) => text.split(/\n/).slice(0, 22).join('\n');
+const headerFields = ['目的', '产出', '文献依据', '运行'];
+for (const file of doFiles) {
+  const text = readFileSync(join(analysisDir, file), 'utf8');
+  const header = headerOf(text);
+  check(`${file}: header states 目的/产出/文献依据/运行`,
+    headerFields.every((f) => header.includes(f)),
+    headerFields.filter((f) => !header.includes(f)));
+  check(`${file}: numbered bookmarks start at #1`, /^\* # Bookmark #1\b/m.test(text));
+  const numbers = [...text.matchAll(/^\* # Bookmark #(\d+)/gm)].map((m) => Number(m[1]));
+  check(`${file}: bookmark numbers are 1..N in order`,
+    numbers.length > 0 && numbers.every((n, i) => n === i + 1), numbers);
+  check(`${file}: every bookmark names its purpose`,
+    [...text.matchAll(/^\* # Bookmark #\d+[^\n]*\n(\*[^\n]*)/gm)].every((m) => m[1].includes('目的')),
+    file);
+  // Every generated variable must carry a label within a few lines, or the
+  // published table prints a variable name instead of words.
+  const genLines = [...text.matchAll(/^(?:gen|egen|generate)\s+(?:\w+\s+)?(\w+)\s*=/gm)].map((m) => m[1]);
+  const unlabelled = genLines.filter((v) => !new RegExp(`label variable\\s+${v}\\b`).test(text));
+  check(`${file}: every generated variable is labelled`, unlabelled.length === 0, unlabelled);
+}
+check('the do-file template exists', existsSync(join(ROOT, 'skills', 'stata-analysis', 'templates', 'do-file-template.do')));
+
+
 console.log('');
 if (failures.length === 0) {
   console.log(`PASS — ${passed} checks`);

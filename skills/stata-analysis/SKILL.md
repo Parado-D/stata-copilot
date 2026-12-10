@@ -60,9 +60,73 @@ analysis/
   50-export.do     esttab tables, graph export figures
 ```
 
-Each file starts with `version 18` (or the session's `c(version)`), `clear all`, `set more off`,
+Each file starts with `version 18` (or the session's `c(version)`), `clear` (`clear all` only when
+the session defines programs — it wipes value labels and programs too), `set more off`,
 `set varabbrev off`, and a `log using` line into `output/logs/`. Run each with
 `stata_run_do { file, cwd }` and fix errors in the file — not by patching the session ad hoc.
+
+### Comments are part of the deliverable
+
+A do-file is read twice: by Stata, and by the coauthor who has to decide whether to believe it.
+The second reader is the one the comments are for, so the conventions below are required, not
+optional. `skills/stata-analysis/templates/do-file-template.do` is the skeleton, and
+`examples/paper/analysis/` is a worked example of every rule.
+
+**1. File header — four fields, always in this order.**
+
+```
+* =============================================================================
+* 20-clean.do — 变量构造 / Derived variables
+*
+* 目的   只在这里生成新变量：每个变量一行注释，写清它是什么、为什么这样构造。
+* 产出   output/auto-clean.dta；output/logs/20-clean.log。
+* 文献依据
+*   Wooldridge (2020) Introductory Econometrics, ch. 2 — 右偏的价格取对数是
+*   为了把「百分比变化」读成系数，而不是为了显著性。
+* 运行   依赖 10-import.do；可单独 `do 20-clean.do`。
+* =============================================================================
+```
+
+- **目的** — what this file produces and why it must happen at this point.
+- **产出** — the exact files written, so a reader can check them against git.
+- **文献依据** — the measurement/estimation source: author (year), title, volume(issue): pages,
+  *and* one clause saying why that choice applies here. A citation without the "why" is decoration.
+- **运行** — prerequisites and whether the file runs standalone.
+
+**2. Bookmarks — `* # Bookmark #N` number every block.**
+
+```stata
+* # Bookmark #2 — 千磅 / Weight in 1000 lbs
+* 目的：weight 以磅计，系数小到小数点后三位才看得见；换成千磅后系数是
+*       「每多一千磅贵多少美元」，表 2 与图 4 的刻度都更好读。
+* 文献依据：单位变换不改变拟合，只改变系数的量纲（Wooldridge 2020, ch. 2）。
+gen w1000 = weight / 1000
+label variable w1000 "Weight (1000 lbs)"
+```
+
+Numbering restarts in every file (`#1` is each file's first block). A block is one decision, not
+one command: if you cannot name the block's purpose in a sentence, it is not a block. Bookmarks
+make the file navigable in an editor and, more importantly, make an auditor ask "why is this here?"
+at exactly the points where the answer matters.
+
+**3. Every generated variable gets a purpose line and a label.**
+
+The purpose says what the variable *is* (unit, values, reference category), the rule that builds it,
+and where it will appear (which table, which figure). The `label variable` is what the published
+table prints, so it has to be readable English/Chinese, not the variable name.
+
+**4. Comments describe intent, never the syntax.** `* loop over variables` is noise; `* 每次
+插补后重算 log price，否则 40-model.do 读到的仍是旧值` is a comment. If a line needs a comment to
+explain *what* it does, rename or restructure it instead.
+
+**5. No commented-out code.** Dead lines rot, get uncommented by accident, and hide which branch
+was actually taken. Delete them; git remembers.
+
+**6. The literature basis is checked, not remembered.** If a step rests on a measurement
+convention (log price, top-coding, a standard error choice, an interaction's marginal effect),
+name the source in the header and at the block. If you cannot name one, write
+`* 文献依据：无先例，按 <reason> 自行设定` — an explicit "no precedent" is honest; a fabricated
+citation is not.
 
 Before running a file you just wrote, lint it: `stata_lint { file }`. It catches the Stata mistakes
 that run without an error — `if <variable> {` (first observation only), `_n` with no preceding sort,
