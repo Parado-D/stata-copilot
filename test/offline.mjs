@@ -140,7 +140,7 @@ const unknownProto = await server.handle({ jsonrpc: '2.0', id: 2, method: 'initi
 check('unknown protocol falls back to latest', unknownProto.result.protocolVersion === '2025-06-18');
 
 const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
-check('tools/list returns every tool', list.result.tools.length === 18, list.result.tools.length);
+check('tools/list returns every tool', list.result.tools.length === 19, list.result.tools.length);
 check('every tool has inputSchema', list.result.tools.every((t) => t.inputSchema.type === 'object'));
 
 const notif = await server.handle({ jsonrpc: '2.0', method: 'notifications/initialized' });
@@ -260,6 +260,68 @@ check('LESSONS.md mirror is written', (await (await import('node:fs/promises')).
 const lessonsTool = await registry.call('stata_lessons', { cwd: lessonDir, query: 'merge' });
 const lessonsPayload = JSON.parse(lessonsTool.content[0].text);
 check('stata_lessons is reachable over the protocol', lessonsPayload.hits.length === 1 && lessonsPayload.hits[0].uses >= 1, lessonsPayload);
+
+console.log('promotion channel');
+const { ProposalStore, ledgerEvidence, mergedCatalog, readUserCatalog, renderCatalogPatch, userCatalogPath } = await import('../src/promote.mjs');
+const { diagnose } = await import('../src/errors-catalog.mjs');
+const catalogFile = path.join(lessonDir, 'user-catalog.json');
+process.env.STATA_COPILOT_CATALOG = catalogFile;
+check('the catalogue path is overridable', userCatalogPath() === catalogFile, userCatalogPath());
+
+const ledgerRows = [
+  { file: '30-describe.do', ok: false, error: 'variable price2 not found', returnCode: 111, errorCode: 111, at: '2026-01-01T00:00:00Z' },
+  { file: '30-describe.do', ok: true, returnCode: 0, at: '2026-01-01T00:05:00Z' },
+];
+const evidence = ledgerEvidence(ledgerRows, { errorCode: 111 });
+check('evidence needs a failure and a later success', evidence.verified === true && evidence.laterSuccess.file === '30-describe.do', evidence);
+check('evidence is unverified without the failure', ledgerEvidence(ledgerRows, { errorCode: 199 }).verified === false);
+
+const promo = await store.add({
+  title: 'price2 does not exist after the merge',
+  problem: 'summarize price2 returned r(111); the merge kept the old name',
+  fix: 'Check the merge output with stata_profile_data, then rename the variable explicitly',
+  code: 'rename price price2\nsummarize price2',
+  errorCode: 111,
+});
+const proposals = new ProposalStore({ cwd: lessonDir });
+const proposed = await proposals.propose({ lesson: promo.lesson, scope: 'user', evidence });
+check('a lesson becomes a pending proposal', proposed.created === true && proposed.proposal.status === 'pending' && proposed.proposal.entry.returnCode === 111, proposed.proposal);
+const again = await proposals.propose({ lesson: promo.lesson, scope: 'user', evidence });
+check('the same proposal is not created twice', again.created === false && again.proposal.id === proposed.proposal.id);
+
+const pendingList = JSON.parse((await registry.call('stata_lessons', { cwd: lessonDir, promotions: true })).content[0].text);
+check('stata_lessons lists the pending proposal', pendingList.pending === 1 && pendingList.proposals[0].id === proposed.proposal.id, pendingList);
+
+const approved = await proposals.decide({ id: proposed.proposal.id, decision: 'approve', note: 'reproduced twice' });
+check('approving writes the user catalogue', approved.written.tier === 'user' && approved.proposal.status === 'approved', approved.written);
+const catalog = await readUserCatalog();
+const merged = mergedCatalog(catalog);
+check('the approved entry overrides the builtin title', merged[111].title === 'price2 does not exist after the merge', merged[111]);
+const diagnosed = diagnose('', 111, { catalog: merged });
+check('diagnosis uses the approved entry', diagnosed.known === true && diagnosed.title.includes('price2'), diagnosed);
+check('an approved code stays in the user tier only', Object.keys(catalog.entries).length === 1);
+
+const rejectable = await proposals.propose({ lesson: promo.lesson, scope: 'user', evidence });
+const rejected = await proposals.decide({ id: rejectable.proposal.id, decision: 'reject', note: 'too project-specific' });
+check('a rejection is recorded', rejected.proposal.status === 'rejected' && rejected.written === null);
+let doubleDecide = null;
+try {
+  await proposals.decide({ id: rejected.proposal.id, decision: 'approve' });
+} catch (err) {
+  doubleDecide = err.message;
+}
+check('a decided proposal cannot be decided again', /already rejected/.test(String(doubleDecide)), doubleDecide);
+
+const upstream = await proposals.propose({ lesson: promo.lesson, scope: 'upstream', evidence: { verified: false } });
+let blockedUpstream = null;
+try {
+  await proposals.decide({ id: upstream.proposal.id, decision: 'approve' });
+} catch (err) {
+  blockedUpstream = err.message;
+}
+check('an unverified proposal cannot reach the builtin catalogue', /unverified/.test(String(blockedUpstream)), blockedUpstream);
+check('the patch block has the catalogue shape', /111: \{/.test(renderCatalogPatch({ returnCode: 111, title: 'x', cause: 'y', fixes: ['z'] })));
+check('PROMOTIONS.md mirror is written', (await (await import('node:fs/promises')).readdir(path.join(lessonDir, '.stata-copilot'))).includes('PROMOTIONS.md'));
 
 console.log('');
 if (failures.length === 0) {

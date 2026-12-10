@@ -185,8 +185,9 @@ Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过�
 | `stata_job_log` | 作业此刻正在写的日志。 |
 | `stata_job_kill` | 停掉作业，保留已有的日志。 |
 | `stata_job_list` | 某个工作目录下记录过的作业，新的在前。 |
-| `stata_lessons` | 查这个项目自己的心得库（问题→原因→可用片段）：写棘手的 Stata 之前先查；`drafts:true` 把“先失败后成功”的台账记录变成心得草稿。 |
+| `stata_lessons` | 查这个项目自己的心得库（问题→原因→可用片段）：写棘手的 Stata 之前先查；`drafts:true` 把“先失败后成功”的台账记录变成心得草稿；`promotions:true` 看等待批准的目录提案。 |
 | `stata_lesson_add` | 修好一个不显然的问题后立刻记一条，下一次会话就能查到。 |
+| `stata_lesson_promote` | 把一条心得提名为通用目录条目，或批准/驳回提案。批准 `scope:"user"` 写 `~/.stata-copilot/catalog.json`（本机立即生效），批准 `scope:"upstream"` 只产出随下次发版的补丁块。 |
 
 ## 失败会带诊断，心得会积累
 
@@ -203,6 +204,37 @@ Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过�
 心得库落在 `<项目>/.stata-copilot/lessons.json`（另生成可读的 `LESSONS.md` 镜像）。`stata_lessons` 按字段加权检索（中文按二元组，标题权重最高），命中也算一次复用——反复有用的心得会排得更前，没人看的会自动退后。`stata_lesson_add` 一次调用写一条。
 
 二者合起来闭环：运行 → 失败 → 诊断告诉你这是哪一类错误 → 修 → 把“为什么”写下来（诊断不可能知道这个）→ 下一次会话先检索，不再踩同一个坑。
+
+### 把一条心得回灌成目录条目
+
+目录随包发布、所有人共用；心得只属于一个项目。把后者放进前者是一个决定，所以这里
+做成审阅而不是同步：
+
+```text
+> stata_lesson_promote { lesson: "l-m4x1-ab2c", scope: "user" }
+  pending p-mwz1ti0g-c8a1 · 证据：台账已验证
+  entry: returnCode 111 · "price2 does not exist on auto after sysuse"
+
+> stata_lesson_promote { proposal: "p-mwz1ti0g-c8a1", decision: "approve", note: "复现过两次" }
+  written: user 层 · ~/.stata-copilot/catalog.json · code 111
+```
+
+三个层级，差别只在“谁能改”：
+
+| 层 | 文件 | 覆盖范围 | 改动方式 |
+|---|---|---|---|
+| project | `<项目>/.stata-copilot/lessons.json` | 这个项目 | agent 用 `stata_lesson_add` 自由写 |
+| user | `~/.stata-copilot/catalog.json` | 本机所有项目 | **只能由 `approve` 写入** |
+| builtin | `src/errors-catalog.mjs` | 所有人 | 只能发版 |
+
+用户层批准后立即生效：任意项目下一次失败都会读到它，并覆盖同一返回码的内置条目——
+因为真正见过那次失败的是这台机器。内置层不能运行时写入（它是包里的代码），所以批准
+`scope:"upstream"` 只在 `.stata-copilot/PROMOTIONS.md` 里生成一段可粘贴的补丁，要随
+发版才会到别人手里。
+
+`propose` 永远不写目录，只有 `approve` 写，并带上时间与备注。证据决定它能走多远：
+台账里同一返回码先失败、后成功，才算“已验证”；未验证的可以批准给本机用，但不能进
+内置目录。`reject` 会记下拒绝理由，下次不再提同一条。
 
 ## 一次会话长什么样
 
@@ -434,6 +466,9 @@ src/server.mjs          基于 stdio 的 JSON-RPC；只有协议，不含 Stata 
 src/tools/*.mjs         一个工具一个文件；{name, title, description, inputSchema, handler}
 src/tools/index.mjs     注册表：定义校验、参数校验、分发
 src/session.mjs         门禁 → 执行 → 截断 → 台账；运行契约只在这里写一次
+src/errors-catalog.mjs  r(code) → 机制 + 真正管用的动作；附在每次失败的返回里
+src/lessons.mjs         项目内的心得库：lessons.json + LESSONS.md，字段加权双语检索
+src/promote.mjs         回灌通道：用户层目录、合并目录、提案与审阅
 src/jobs.mjs            后台作业：batch 方式起 Stata，轮询、杀灭、从日志定论
 src/policy.mjs          把安全规则写成数据（RULES/WARNINGS），模式与 cwd 白名单
 src/lint.mjs            静态检查规则（8 条）与 lintCode()
@@ -445,7 +480,9 @@ src/parsers/*.mjs       回显 → 数字（宏、模型、数据集描述、分
 src/lib/*.mjs           文本/图片内容助手、schema 校验
 src/config.mjs          参数 + 环境变量 + --help，全部来自一张表
 src/errors.mjs          冻结的错误码与 MCP 错误结果形状
-cordis.patch.yml        DSH carrier bundle：为本包挂上 MCP 客户端那一行
+cordis.patch.yml        DSH carrier bundle：面板那一行（裸包名，带客户端半）+ MCP 客户端那一行
+panel/                  面板宿主端：HTTP 路由 → JSON-RPC → 工具（SSE 推送，与工具面共用契约）
+client.js               面板前端（DSH 客户端插件，React 手写元素，无构建步骤）
 examples/paper/         编号分章（导入 → 清洗 → 描述 → 建模 → 出图）+ 驱动脚本
 examples/jobs.mjs       后台作业的客户端视角：提交、轮询、看日志、杀、列表
 ```

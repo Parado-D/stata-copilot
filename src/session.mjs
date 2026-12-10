@@ -9,9 +9,10 @@
  */
 
 import { EngineError } from './errors.mjs';
-import { withDiagnosis } from './errors-catalog.mjs';
+import { ERROR_CATALOG, withDiagnosis } from './errors-catalog.mjs';
 import { Ledger } from './ledger.mjs';
 import { MODES, checkCwd, checkPolicy } from './policy.mjs';
+import { mergedCatalog, readUserCatalog } from './promote.mjs';
 import { truncate } from './lib/content.mjs';
 import { readSignature, signaturesDiffer } from './signature.mjs';
 
@@ -49,6 +50,28 @@ export class Session {
     this.setupState = 'pending';
     this.setupPending = null;
     this.state = { lastGraphs: [], lastRun: null };
+    this.catalogCache = null;
+  }
+
+  /**
+   * The diagnosis table in force: builtin entries plus the ones this user
+   * approved (see promote.mjs). Cached for the life of the process so a run does
+   * not hit the disk — `refreshCatalog()` drops the cache after an approval.
+   */
+  async catalog() {
+    if (!this.catalogCache) {
+      const user = await readUserCatalog();
+      this.catalogCache = {
+        builtinCount: Object.keys(ERROR_CATALOG).length,
+        userCount: Object.keys(user.entries ?? {}).length,
+        entries: mergedCatalog(user),
+      };
+    }
+    return this.catalogCache;
+  }
+
+  refreshCatalog() {
+    this.catalogCache = null;
   }
 
   /**
@@ -155,7 +178,10 @@ export class Session {
     const out = truncate(result.output, this.maxOutputChars);
     // The diagnosis travels with the payload, not only with the transcript: an
     // agent reads `diagnosis.fixes` without having to know Stata's error table.
-    const diagnosis = result.success ? null : withDiagnosis({ success: false, returnCode: result.returnCode, error: result.error }).diagnosis;
+    const catalog = (await this.catalog()).entries;
+    const diagnosis = result.success
+      ? null
+      : withDiagnosis({ success: false, returnCode: result.returnCode, error: result.error }, { catalog }).diagnosis;
     await this.ledger.record(
       {
         tool,
@@ -193,6 +219,6 @@ export class Session {
             error: dataError,
           }
         : null,
-    });
+    }, { catalog });
   }
 }

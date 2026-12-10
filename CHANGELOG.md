@@ -4,6 +4,43 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0]
+
+### Added — the promotion channel: review, approve, and it becomes the catalogue
+
+0.7.0 gave a project its own notes. This gives those notes a way up, without
+turning "write a lesson" into "edit a shared file nobody reviews".
+
+- **Three tiers, one difference: who may write it.** project
+  (`<cwd>/.stata-copilot/lessons.json`, the agent, freely) → user
+  (`~/.stata-copilot/catalog.json`, only by an approval, live at once) → builtin
+  (`src/errors-catalog.mjs`, a release).
+- **`stata_lesson_promote`** (19th tool). One call, three shapes: propose a
+  lesson as a catalogue entry (`scope: "user"` or `"upstream"`), list proposals,
+  or decide one (`approve` / `reject`). `propose` never writes a catalogue.
+- **`src/promote.mjs`.** `readUserCatalog` / `writeUserCatalog` / `mergedCatalog`
+  (the user tier overrides a builtin entry for the same code) /
+  `catalogEntryFromLesson` / `ledgerEvidence` / `renderCatalogPatch` /
+  `ProposalStore` (`.stata-copilot/promotions.json` + a `PROMOTIONS.md` mirror).
+- **Approval is gated by evidence.** A proposal is ledger-verified when the run
+  ledger holds a failure with that code and a later success; an unverified one
+  may be approved for this machine, but not for the builtin catalogue.
+- **Upstream approvals do not pretend to install.** The builtin tier is code in
+  the package, so an approved `scope: "upstream"` proposal renders a pasteable
+  patch block in `.stata-copilot/PROMOTIONS.md` for the next release to pick up.
+- `stata_lessons {promotions: true}` is the review queue; `stata_status` reports
+  `catalogue: {builtin, user, userFile, pendingProposals}`.
+
+### Changed
+
+- `diagnose(message, code, { catalog })` and `withDiagnosis(result, { catalog })`
+  take the merged catalogue; `Session.catalog()` loads it once per session and
+  `refreshCatalog()` re-reads it after an approval, so the next failed run in the
+  same session already uses the entry.
+- Tool count 18 → 19; `test/contracts.mjs` (102 checks) and `test/offline.mjs`
+  (73 checks) cover the catalogue merge, the evidence rule, the proposal
+  lifecycle and the patch block.
+
 ## [0.7.0]
 
 ### Added — the project learns: a diagnosis for every failure, and a lesson library

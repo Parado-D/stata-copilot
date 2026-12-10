@@ -1,5 +1,6 @@
 import { text } from '../lib/content.mjs';
 import { LessonStore } from '../lessons.mjs';
+import { ProposalStore, readUserCatalog } from '../promote.mjs';
 
 /**
  * The read side of the lesson store: search before writing tricky Stata, fetch
@@ -10,7 +11,7 @@ export default {
   name: 'stata_lessons',
   title: 'Search this project\'s Stata lessons',
   description:
-    "Search the project's accumulating lesson library before writing tricky Stata. Returns lessons written by earlier runs (problem, fix, working snippet, tags, reuse count). Pass `id` to read one in full — that counts as a reuse. Pass `drafts: true` to get lesson drafts derived from the run ledger (a do-file that failed and later succeeded), which you then write up with stata_lesson_add.",
+    "Search the project's accumulating lesson library before writing tricky Stata. Returns lessons written by earlier runs (problem, fix, working snippet, tags, reuse count). Pass `id` to read one in full — that counts as a reuse. Pass `drafts: true` to get lesson drafts derived from the run ledger (a do-file that failed and later succeeded), which you then write up with stata_lesson_add. Pass `promotions: true` to see what has been proposed for the shared catalogue and what is still waiting for a decision.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -19,12 +20,31 @@ export default {
       tag: { type: 'string', description: 'Only lessons carrying this tag.' },
       limit: { type: 'number', minimum: 1, maximum: 50, description: 'How many lessons (default 5 for a search, 20 for a list).' },
       drafts: { type: 'boolean', description: 'Return lesson drafts derived from the ledger instead of stored lessons.' },
+      promotions: { type: 'boolean', description: 'Return catalogue proposals and their decision status instead of lessons.' },
       cwd: { type: 'string', description: 'Project directory holding .stata-copilot/lessons.json (default: the server working directory).' },
     },
     additionalProperties: false,
   },
   async handler(ctx, args) {
-    const store = new LessonStore({ cwd: args.cwd ?? ctx.config?.cwd ?? process.cwd() });
+    const cwd = args.cwd ?? ctx.config?.cwd ?? process.cwd();
+    const store = new LessonStore({ cwd });
+
+    if (args.promotions) {
+      const [proposals, catalog] = await Promise.all([
+        new ProposalStore({ cwd }).list({ limit: args.limit ?? 20 }),
+        readUserCatalog(),
+      ]);
+      return {
+        content: [
+          text({
+            pending: proposals.filter((p) => p.status === 'pending').length,
+            proposals,
+            userCatalog: { entries: Object.keys(catalog.entries ?? {}).length, note: 'approved entries are live in every project' },
+            next: 'Decide with stata_lesson_promote { proposal, decision, note }; propose a new one with stata_lesson_promote { lesson, scope }.',
+          }),
+        ],
+      };
+    }
 
     if (args.id) {
       const lesson = await store.get(String(args.id));

@@ -237,8 +237,9 @@ survives the break).
 | `stata_job_log` | The log the job is writing right now. |
 | `stata_job_kill` | Stop a job and keep the log so far. |
 | `stata_job_list` | Jobs recorded under a working directory, newest first. |
-| `stata_lessons` | Search this project's lesson library (problem → cause → working snippet) before writing tricky Stata; `drafts:true` turns a ledger failure→success pair into a lesson draft. |
+| `stata_lessons` | Search this project's lesson library (problem → cause → working snippet) before writing tricky Stata; `drafts:true` turns a ledger failure→success pair into a lesson draft; `promotions:true` lists catalogue proposals awaiting a decision. |
 | `stata_lesson_add` | Record one lesson right after fixing something non-obvious, so the next run finds it. |
+| `stata_lesson_promote` | Propose a lesson for the shared catalogue, or approve/reject a proposal. Approval writes `~/.stata-copilot/catalog.json` (live everywhere) or renders the patch block that ships with the next release. |
 
 ## Lessons and diagnosis
 
@@ -266,6 +267,42 @@ failure it is → fix → write down *why*, which the diagnosis cannot know →
 the next session searches first and does not repeat it. `drafts: true` mines the
 run ledger for do-files that failed and later succeeded, so the reminder to write
 something down appears exactly where a lesson exists.
+
+### Promoting a lesson into the catalogue
+
+The catalogue is shared by everyone and ships inside the package; a lesson is one
+project's note. Moving one to the other is a decision, so it is a review rather
+than a sync:
+
+```text
+> stata_lesson_promote { lesson: "l-m4x1-ab2c", scope: "user" }
+  pending p-mwz1ti0g-c8a1 · evidence: ledger-verified
+  entry: returnCode 111 · "price2 does not exist on auto after sysuse"
+
+> stata_lesson_promote { proposal: "p-mwz1ti0g-c8a1", decision: "approve", note: "reproduced twice" }
+  written: user tier · ~/.stata-copilot/catalog.json · code 111
+```
+
+Three tiers, and the difference is who can change each one:
+
+| tier | file | covers | how it changes |
+|---|---|---|---|
+| project | `<project>/.stata-copilot/lessons.json` | this project | the agent, with `stata_lesson_add` |
+| user | `~/.stata-copilot/catalog.json` | every project on this machine | only by `approve` |
+| builtin | `src/errors-catalog.mjs` | everyone | a release |
+
+An approval in the user tier is live immediately: the next failed run in any
+project reads it, and it overrides the builtin entry for the same code, because
+you are the one who saw that Stata version fail. The builtin tier cannot be
+written at runtime (it is code inside the package), so an approved
+`scope: "upstream"` proposal renders a pasteable block in
+`.stata-copilot/PROMOTIONS.md` and needs a release to reach other people.
+
+`propose` never writes a catalogue — only `approve` does, with a time and a note.
+Evidence decides how far a proposal can travel: it is ledger-verified when the
+run ledger holds a failure with that code and a later success. An unverified one
+can still be approved for your own machine, but not for the packaged catalogue.
+`reject` records the refusal so a future run does not propose it again.
 
 ## A session
 
@@ -521,6 +558,7 @@ src/tools/index.mjs     registry: definition checks, argument validation, dispat
 src/session.mjs         gate → execute → truncate → ledger; the run contract lives here once
 src/errors-catalog.mjs  r(code) → mechanism + the moves that fix it; attached to every failed run
 src/lessons.mjs         the project lesson store: lessons.json + LESSONS.md, weighted bilingual search
+src/promote.mjs         the promotion channel: user catalogue, merged catalogue, proposals + review
 src/jobs.mjs            background jobs: spawn Stata in batch mode, poll, kill, finalise from the log
 src/policy.mjs          safety rules as data (RULES/WARNINGS), modes, cwd allow-list
 src/engines/http.mjs    HTTP adapter for the local service; src/engines/index.mjs registers drivers

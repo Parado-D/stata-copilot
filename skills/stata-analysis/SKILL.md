@@ -210,6 +210,23 @@ After fixing something non-obvious, call `stata_lesson_add` **in the same turn**
 is a lesson waiting for its cause. Do not write a lesson for a one-off (a typo you
 fixed in ten seconds) — the store earns its place by not being noise.
 
+## Step 8 — promote what generalises, and say so
+
+A lesson is this project's note. When one explains a Stata return code rather than a
+local accident — "`r(111)` here means the variable was renamed in wave 3, and `ds`
+finds the new name" — propose it for the catalogue:
+
+```text
+> stata_lesson_promote { lesson: "l-…", scope: "user" }
+> stata_lesson_promote { proposal: "p-…", decision: "approve", note: "reproduced twice" }
+```
+
+Escalate in this order: project (free) → user (`approve`, live on this machine at once)
+→ builtin (a release). Propose only when the cause would help someone else; a lesson
+whose fix is "this file has a typo" does not travel. `stata_lessons {promotions: true}`
+is the review queue — read the entry before approving it, because approval is what
+makes every future failure on this machine use it.
+
 ## Reporting to the user
 
 Structure: **what was asked → what the data are → what was estimated → what it shows → what it
@@ -233,7 +250,7 @@ result is reproducible. If a step was skipped, say which and why.
 1. **先看会话**：`stata_status` 确认 Stata 可达、`busy: false`、当前策略模式；不可达时错误里带 endpoint，
    照着 `--endpoint` / `STATA_COPILOT_ENDPOINT` 改，不要猜。
 2. **写 do 文件，不要堆命令**：`10-import.do → 20-clean.do → 30-describe.do → 40-model.do → 50-figures.do`，
-   每个文件自带 `version 18`、`clear all`、`set more off`、`set varabbrev off`、`log using`。写完先
+   每个文件自带 `version 18`、`clear`、`set more off`、`set varabbrev off`、`log using`。写完先
    `stata_lint`（不执行、只读），error 必改，warning 要么改要么在报告里说明为什么接受。
 3. **数字从结构化结果取**：`stata_model` 给 `b/se/t/p/ciLo/ciHi` 与 `fit{n,r2,F,df_r,crit,omitted}`；
    不要从回显里手抄系数，也不要凭记忆报上一轮的数。被 `omitted` 的变量要在报告里点名。

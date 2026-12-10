@@ -212,3 +212,29 @@ Invariants the live smoke test (`npm run test:stata`) relies on:
 
 Timeout enforcement is a per-job `setTimeout` created at submit time, `unref`'d so it cannot keep
 the process alive. Raising `--job-timeout` therefore changes only jobs started after it.
+
+## 6. Adding a knowledge entry: catalogue vs lesson
+
+Two different objects, and mixing them up is how a shared catalogue decays.
+
+**A project lesson** (`stata_lesson_add` → `<cwd>/.stata-copilot/lessons.json`) is free text for
+one project. Anyone (the agent) may write it at any time; nothing validates it. Put the symptom in
+`problem`, the mechanism in `fix`, the working code in `code`, and the return code in `errorCode`
+— `errorCode` is the only field that lets it later become a catalogue entry.
+
+**A catalogue entry** (`ERROR_CATALOG[code]` in `src/errors-catalog.mjs`) is shipped to everyone
+and is attached to *every* failed run with that code, so it must be:
+
+- about the return code, not about your data: "type mismatch — the merge key is str on one side"
+  travels; "wave 3 renamed this variable" belongs in a lesson;
+- two or three moves that are actually true for Stata generally;
+- short. It renders in a terminal next to the failed command.
+
+Adding one: append to `ERROR_CATALOG`, keep the key numeric, give it `{title, why, fixes: []}`,
+and add an `test/contracts.mjs` check that it has that shape. Anything unverified stays a lesson.
+
+**Between the two** is the promotion channel (`src/promote.mjs`): a lesson → proposal (review +
+evidence from the run ledger) → an approved entry in `~/.stata-copilot/catalog.json` (this machine,
+immediately) or a patch block in `.stata-copilot/PROMOTIONS.md` (a release). See README →
+"Promoting a lesson into the catalogue". A new catalogue key needs no code change to be used:
+`mergedCatalog()` merges by `Number(code)`, and the user tier wins.

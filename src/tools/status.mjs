@@ -1,5 +1,6 @@
 import { text } from '../lib/content.mjs';
 import { LessonStore } from '../lessons.mjs';
+import { ProposalStore, readUserCatalog, userCatalogPath } from '../promote.mjs';
 
 export default {
   name: 'stata_status',
@@ -19,7 +20,13 @@ export default {
   },
   async handler(ctx, { format } = {}) {
     const st = await ctx.engine.status({ format });
-    const lessons = await new LessonStore({ cwd: ctx.config?.cwd ?? process.cwd() }).summary();
+    const cwd = ctx.config?.cwd ?? process.cwd();
+    const [lessons, user, proposals, catalog] = await Promise.all([
+      new LessonStore({ cwd }).summary(),
+      readUserCatalog(),
+      new ProposalStore({ cwd }).list({ status: 'pending', limit: 20 }),
+      ctx.session?.catalog?.(),
+    ]);
     const body = {
       reachable: true,
       endpoint: ctx.engine.endpoint,
@@ -37,6 +44,12 @@ export default {
       capabilities: st.capabilities ?? null,
       policy: { mode: ctx.session.mode, roots: ctx.session.roots },
       lessons,
+      catalogue: {
+        builtin: catalog?.builtinCount ?? null,
+        user: Object.keys(user.entries ?? {}).length,
+        userFile: userCatalogPath(),
+        pendingProposals: proposals.length,
+      },
       raw: format === 'stata' ? st : undefined,
     };
     return { content: [text(body)] };

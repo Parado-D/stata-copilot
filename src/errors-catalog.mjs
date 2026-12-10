@@ -233,11 +233,13 @@ export function returnCodeFrom(text) {
  *
  * @param {string|null|undefined} message the engine's error text
  * @param {number|null|undefined} code    the numeric code, when the engine gave one
+ * @param {object} [options]
+ * @param {object} [options.catalog]      builtin + approved user entries (see promote.mjs)
  * @returns {{code: number|null, title: string, cause: string, fixes: string[], note?: string, known: boolean}}
  */
-export function diagnose(message, code = null) {
+export function diagnose(message, code = null, { catalog = ERROR_CATALOG } = {}) {
   const numeric = Number.isFinite(Number(code)) && Number(code) > 0 ? Number(code) : returnCodeFrom(message);
-  const entry = numeric != null ? ERROR_CATALOG[numeric] : null;
+  const entry = numeric != null ? catalog[numeric] : null;
   if (entry) {
     return { code: numeric, ...entry, known: true };
   }
@@ -256,7 +258,7 @@ export function diagnose(message, code = null) {
   }
   const text = message ? String(message) : '';
   for (const [pattern, patternCode] of TEXT_PATTERNS) {
-    if (pattern.test(text)) return { ...diagnose(null, patternCode), code: patternCode };
+    if (pattern.test(text)) return { ...diagnose(null, patternCode, { catalog }), code: patternCode };
   }
   return {
     code: null,
@@ -274,8 +276,8 @@ export function diagnose(message, code = null) {
 }
 
 /** Attach `diagnosis` to a failed run payload; a successful run is returned as is. */
-export function withDiagnosis(result) {
+export function withDiagnosis(result, options = {}) {
   if (!result || result.success !== false) return result;
-  const diagnosis = diagnose(result.error, result.returnCode);
+  const diagnosis = diagnose(result.error, result.returnCode, options);
   return { ...result, errorCode: diagnosis.code, diagnosis };
 }

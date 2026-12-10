@@ -135,7 +135,7 @@ try {
   console.log('tools/list');
   const list = await client.request('tools/list', {});
   const names = (list.tools ?? []).map((t) => t.name).sort();
-  check('every tool exposed (18)', names.length === 18, names);
+  check('every tool exposed (19)', names.length === 19, names);
   check('every tool has an inputSchema', (list.tools ?? []).every((t) => t.inputSchema?.type === 'object'));
 
   console.log('stata_status');
