@@ -323,6 +323,30 @@ check('an unverified proposal cannot reach the builtin catalogue', /unverified/.
 check('the patch block has the catalogue shape', /111: \{/.test(renderCatalogPatch({ returnCode: 111, title: 'x', cause: 'y', fixes: ['z'] })));
 check('PROMOTIONS.md mirror is written', (await (await import('node:fs/promises')).readdir(path.join(lessonDir, '.stata-copilot'))).includes('PROMOTIONS.md'));
 
+console.log('catalogue diff');
+const { diffEntry, renderDiff } = await import('../src/promote.mjs');
+const asNew = diffEntry(null, { returnCode: 599, title: 'a brand new code', cause: 'why it happens', fixes: ['do this'] });
+check('a code with no entry diffs as new', asNew.status === 'new' && asNew.fields.every((f) => f.status === 'added'), asNew);
+check('a new entry renders as additions only', /r\(599\) — new entry/.test(renderDiff(asNew)) && /\+ do this/.test(renderDiff(asNew)));
+
+const changed = diffEntry(
+  { returnCode: 111, title: 'variable not found (or no variables defined)', cause: 'the variable you named does not exist', fixes: ['summarize, tab, codebook'] },
+  { returnCode: 111, title: 'price2 does not exist after the merge', cause: 'the variable you named does not exist', fixes: ['summarize, tab, codebook', 'stata_profile_data'] },
+);
+check('a changed title and cause diff field by field', changed.status === 'changed' && changed.fields.find((f) => f.field === 'title').status === 'changed' && changed.fields.find((f) => f.field === 'cause').status === 'same', changed);
+const changedText = renderDiff(changed);
+check('the rendered diff shows the old value and the new one', changedText.includes('  - variable not found') && changedText.includes('  + price2 does not exist') && changedText.includes('cause: unchanged'));
+check('a new fix appears as an addition, the kept one as context', /\+ stata_profile_data/.test(changedText) && /= summarize, tab, codebook/.test(changedText));
+
+const reordered = diffEntry({ returnCode: 111, title: 't', cause: 'c', fixes: ['a', 'b'] }, { returnCode: 111, title: 't', cause: 'c', fixes: ['b', 'a'] });
+check('reordering the fixes is not a change', reordered.status === 'same' && reordered.fields.find((f) => f.field === 'fixes').status === 'same', reordered);
+check('a no-change diff says approving only re-stamps it', /only re-stamps/.test(renderDiff(reordered)));
+
+const promoList = JSON.parse((await registry.call('stata_lesson_promote', { cwd: lessonDir, list: true })).content[0].text);
+check('the promote tool lists proposals with a readable diff', promoList.proposals.length >= 1 && typeof promoList.proposals[0].diffText === 'string' && promoList.proposals[0].diffText.startsWith('r('), promoList.proposals[0]?.diffText);
+const promotionsMd = await (await import('node:fs/promises')).readFile(path.join(lessonDir, '.stata-copilot', 'PROMOTIONS.md'), 'utf8');
+check('PROMOTIONS.md carries the diff next to the proposal', promotionsMd.includes('What approving this changes.') && promotionsMd.includes('```text'));
+
 console.log('');
 if (failures.length === 0) {
   console.log(`PASS — ${passed} checks`);

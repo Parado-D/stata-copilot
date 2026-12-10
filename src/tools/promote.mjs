@@ -14,7 +14,7 @@ export default {
   name: 'stata_lesson_promote',
   title: 'Propose, review or decide the promotion of a lesson into the catalogue',
   description:
-    "Move a project lesson into the shared diagnosis catalogue. `propose` turns lesson <id> into a pending proposal and collects the ledger evidence (a failure with that return code, and a later success). `list` shows pending proposals. `approve` writes the entry into ~/.stata-copilot/catalog.json — live for every project at once, no release — or, for scope \"upstream\", finalizes a patch block for src/errors-catalog.mjs that ships with the next version. `reject` records the refusal so the same lesson is not proposed again. Approval is never automatic: the tool creates pending records and only an explicit approve/reject changes anything.",
+    "Move a project lesson into the shared diagnosis catalogue. `propose` turns lesson <id> into a pending proposal, collects the ledger evidence (a failure with that return code, and a later success) and shows a readable diff of what the catalogue would say afterwards. `list` shows the pending proposals with that diff. `approve` writes the entry into ~/.stata-copilot/catalog.json — live for every project at once, no release — or, for scope \"upstream\", finalizes a patch block for src/errors-catalog.mjs that ships with the next version. `reject` records the refusal so the same lesson is not proposed again. Approval is never automatic: the tool creates pending records and only an explicit approve/reject changes anything.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -66,13 +66,15 @@ export default {
     if (args.proposal) {
       const decision = args.decision;
       if (!decision) throw new Error('pass decision: "approve" or "reject" with a proposal id');
-      const { proposal, written } = await proposals.decide({ id: String(args.proposal), decision, note: args.note ?? null });
+      const { proposal, written, diff, diffText } = await proposals.decide({ id: String(args.proposal), decision, note: args.note ?? null });
       if (written?.tier === 'user') ctx.session?.refreshCatalog?.();
       return {
         content: [
           text({
             proposal,
             written,
+            diff,
+            diffText,
             next:
               written?.tier === 'user'
                 ? 'Live now: the next failed run in any project uses this entry. The user catalogue overrides builtin entries for the same code.'
@@ -93,7 +95,7 @@ export default {
       }
       const evidence = ledgerEvidence(ctx.session?.ledger?.entries ?? [], { errorCode: lesson.errorCode });
       if (args.evidence) evidence.note = String(args.evidence).trim();
-      const { created, proposal } = await proposals.propose({
+      const { created, proposal, diff, diffText } = await proposals.propose({
         lesson,
         scope: args.scope ?? 'user',
         cause: args.cause ?? null,
@@ -105,12 +107,14 @@ export default {
           text({
             created,
             proposal,
+            diff,
+            diffText,
             review: {
               entry: proposal.entry,
               evidence,
               verified: Boolean(evidence.verified),
               next: created
-                ? `Read the evidence, then decide: stata_lesson_promote { proposal: "${proposal.id}", decision: "approve" } — or "reject" with a note.`
+                ? `Read the diff above, then decide: stata_lesson_promote { proposal: "${proposal.id}", decision: "approve" } — or "reject" with a note.`
                 : 'An identical pending proposal already exists; decide that one instead.',
             },
           }),

@@ -224,8 +224,11 @@ finds the new name" — propose it for the catalogue:
 Escalate in this order: project (free) → user (`approve`, live on this machine at once)
 → builtin (a release). Propose only when the cause would help someone else; a lesson
 whose fix is "this file has a typo" does not travel. `stata_lessons {promotions: true}`
-is the review queue — read the entry before approving it, because approval is what
-makes every future failure on this machine use it.
+is the review queue, and each proposal comes with a diff — read **the diff**, not the
+entry: it says what the catalogue would say afterwards that it does not say now
+(`new` / `changed` / `same`). A `same` proposal changes nothing; approving it only
+re-stamps a date, so reject it instead of letting the queue grow. Approval is what
+makes every future failure on this machine use the entry.
 
 ## Reporting to the user
 

@@ -239,7 +239,7 @@ survives the break).
 | `stata_job_list` | Jobs recorded under a working directory, newest first. |
 | `stata_lessons` | Search this project's lesson library (problem → cause → working snippet) before writing tricky Stata; `drafts:true` turns a ledger failure→success pair into a lesson draft; `promotions:true` lists catalogue proposals awaiting a decision. |
 | `stata_lesson_add` | Record one lesson right after fixing something non-obvious, so the next run finds it. |
-| `stata_lesson_promote` | Propose a lesson for the shared catalogue, or approve/reject a proposal. Approval writes `~/.stata-copilot/catalog.json` (live everywhere) or renders the patch block that ships with the next release. |
+| `stata_lesson_promote` | Propose a lesson for the shared catalogue, or approve/reject a proposal. Proposing returns a readable diff against what the catalogue says now; approval writes `~/.stata-copilot/catalog.json` (live everywhere) or renders the patch block that ships with the next release. |
 
 ## Lessons and diagnosis
 
@@ -277,11 +277,29 @@ than a sync:
 ```text
 > stata_lesson_promote { lesson: "l-m4x1-ab2c", scope: "user" }
   pending p-mwz1ti0g-c8a1 · evidence: ledger-verified
-  entry: returnCode 111 · "price2 does not exist on auto after sysuse"
+  r(111) — changed
+    would replace the current entry
+    title
+      - variable not found (or no variables defined)
+      + price2 does not exist on auto after sysuse
+    cause: unchanged — the variable you named does not exist
+    fixes
+      = summarize, tab, codebook
+      + stata_profile_data
 
 > stata_lesson_promote { proposal: "p-mwz1ti0g-c8a1", decision: "approve", note: "reproduced twice" }
   written: user tier · ~/.stata-copilot/catalog.json · code 111
 ```
+
+The review is that diff, not the entry. A reader cannot judge `{title, cause,
+fixes}` in the abstract — the question is always "different from what?" — so the
+diff is taken against the catalogue as this machine reads it (user tier over
+builtin), field by field, with `fixes` compared as a set: reordering a fix is not
+a change, rewording one is. A code with no entry diffs as `new`; a proposal that
+changes nothing says so (`no change` — approving only re-stamps it with a date
+and a note). The same block is written next to the proposal in
+`.stata-copilot/PROMOTIONS.md`, so a maintainer reading files rather than talking
+to the server sees the diff too.
 
 Three tiers, and the difference is who can change each one:
 

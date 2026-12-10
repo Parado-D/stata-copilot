@@ -132,6 +132,91 @@ export function renderCatalogPatch(entry) {
   ].join('\n');
 }
 
+/**
+ * What approving this proposal would actually change.
+ *
+ * A reviewer cannot judge `{title, cause, fixes}` in the abstract — the question
+ * is always "different from what?". So the diff is taken against the catalogue as
+ * it reads on this machine (user tier over builtin), field by field, and `fixes`
+ * as a set rather than by position: reordering a fix is not a change, rewording
+ * one is.
+ */
+export function diffEntry(before, after) {
+  const code = after?.returnCode ?? before?.returnCode ?? null;
+  if (!before) {
+    return {
+      code,
+      status: 'new',
+      summary: 'no entry for this code yet',
+      fields: [
+        { field: 'title', status: 'added', before: null, after: String(after?.title ?? '').trim() },
+        { field: 'cause', status: 'added', before: null, after: String(after?.cause ?? '').trim() },
+        {
+          field: 'fixes',
+          status: 'added',
+          lines: listOf(after?.fixes).map((text) => ({ status: 'added', text })),
+        },
+      ],
+    };
+  }
+
+  const fields = [];
+  for (const field of ['title', 'cause']) {
+    const a = String(before[field] ?? '').trim();
+    const b = String(after[field] ?? '').trim();
+    fields.push({ field, status: a === b ? 'same' : 'changed', before: a, after: b });
+  }
+
+  const beforeFixes = listOf(before.fixes);
+  const afterFixes = listOf(after.fixes);
+  const lines = [];
+  for (const text of beforeFixes) if (!afterFixes.includes(text)) lines.push({ status: 'removed', text });
+  for (const text of afterFixes) if (!beforeFixes.includes(text)) lines.push({ status: 'added', text });
+  for (const text of afterFixes) if (beforeFixes.includes(text)) lines.push({ status: 'same', text });
+  const fixesStatus = lines.some((line) => line.status !== 'same') ? 'changed' : 'same';
+  fields.push({ field: 'fixes', status: fixesStatus, lines });
+
+  const changed = fields.some((field) => field.status !== 'same');
+  return {
+    code,
+    status: changed ? 'changed' : 'same',
+    summary: changed ? 'would replace the current entry' : 'the catalogue already says this; approving only re-stamps it',
+    fields,
+  };
+}
+
+const DIFF_MARK = { added: '+', removed: '-', same: '=' };
+
+/** The diff as text, so a review can be read without decoding JSON. */
+export function renderDiff(diff) {
+  if (!diff) return '';
+  const head =
+    diff.status === 'new'
+      ? `r(${diff.code ?? '—'}) — new entry`
+      : diff.status === 'same'
+        ? `r(${diff.code ?? '—'}) — no change`
+        : `r(${diff.code ?? '—'}) — changed`;
+  const out = [head];
+  if (diff.summary) out.push(`  ${diff.summary}`);
+  for (const field of diff.fields ?? []) {
+    if (field.status === 'same' && !field.lines) {
+      out.push(`  ${field.field}: unchanged — ${field.after || field.before}`);
+      continue;
+    }
+    out.push(`  ${field.field}`);
+    if (field.lines) {
+      for (const line of field.lines) out.push(`    ${DIFF_MARK[line.status]} ${line.text}`);
+    } else if (field.status === 'same') {
+      out.push(`    = ${field.after}`);
+    } else if (field.status === 'added') {
+      out.push(`    + ${field.after}`);
+    } else {
+      out.push(`    - ${field.before}`, `    + ${field.after}`);
+    }
+  }
+  return out.join('\n');
+}
+
 export class ProposalStore {
   constructor({ cwd = process.cwd(), log = null } = {}) {
     this.cwd = path.resolve(cwd);
@@ -157,6 +242,7 @@ export class ProposalStore {
   async writeMarkdown() {
     const proposals = this.proposals ?? [];
     const pending = proposals.filter((p) => p.status === 'pending');
+    const merged = mergedCatalog(await readUserCatalog());
     const lines = [
       '# Catalogue proposals',
       '',
@@ -175,6 +261,8 @@ export class ProposalStore {
       if (proposal.decidedAt) lines.push(`- decided: ${proposal.decidedAt}${proposal.note ? ` — ${proposal.note}` : ''}`);
       lines.push('', '**Cause.** ' + proposal.entry.cause, '');
       lines.push('**Fixes.**', ...listOf(proposal.entry.fixes).map((fix) => `- ${fix}`), '');
+      const diff = diffEntry(merged[Number(proposal.entry.returnCode)] ?? null, proposal.entry);
+      lines.push('**What approving this changes.**', '```text', renderDiff(diff), '```', '');
       if (proposal.scope === 'upstream') {
         lines.push('```js', renderCatalogPatch(proposal.entry), '```', '');
       }
@@ -182,10 +270,16 @@ export class ProposalStore {
     await writeFile(this.markdown, lines.join('\n'), 'utf8');
   }
 
-  async list({ status = null, limit = 20 } = {}) {
+  async list({ status = null, limit = 20, withDiff = true } = {}) {
     await this.load();
     const pool = status ? this.proposals.filter((p) => p.status === status) : this.proposals;
-    return pool.slice(-Math.max(1, limit)).reverse();
+    const rows = pool.slice(-Math.max(1, limit)).reverse();
+    if (!withDiff) return rows;
+    const merged = mergedCatalog(await readUserCatalog());
+    return rows.map((proposal) => {
+      const diff = diffEntry(merged[Number(proposal.entry.returnCode)] ?? null, proposal.entry);
+      return { ...proposal, diff, diffText: renderDiff(diff) };
+    });
   }
 
   async get(id) {
@@ -222,7 +316,8 @@ export class ProposalStore {
     };
     this.proposals.push(record);
     await this.save();
-    return { created: true, proposal: record };
+    const diff = diffEntry(mergedCatalog(await readUserCatalog())[Number(entry.returnCode)] ?? null, record.entry);
+    return { created: true, proposal: record, diff, diffText: renderDiff(diff) };
   }
 
   /**
@@ -242,12 +337,15 @@ export class ProposalStore {
       proposal.decidedAt = new Date().toISOString();
       proposal.note = note;
       await this.save();
-      return { proposal, written: null };
+      return { proposal, written: null, diff: null, diffText: '' };
     }
 
     if (proposal.scope === 'upstream' && !proposal.evidence?.verified) {
       throw new Error('an unverified proposal cannot be approved for the builtin catalogue — run the failing code once and retry, or approve it as scope "user"');
     }
+
+    // Taken before the write, so it shows what the approval actually replaced.
+    const diff = diffEntry(mergedCatalog(await readUserCatalog())[Number(proposal.entry.returnCode)] ?? null, proposal.entry);
 
     let written = null;
     if (proposal.scope === 'user') {
@@ -267,6 +365,6 @@ export class ProposalStore {
     proposal.decidedAt = new Date().toISOString();
     proposal.note = note;
     await this.save();
-    return { proposal, written };
+    return { proposal, written, diff, diffText: renderDiff(diff) };
   }
 }

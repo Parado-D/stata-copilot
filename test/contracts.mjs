@@ -98,6 +98,12 @@ check('a lesson is shaped like a catalogue entry', shaped.returnCode === 111 && 
 check('the merged catalogue lets the user tier override', Object.keys(mergedCatalog({ entries: { 111: { title: 'mine', cause: 'c', fixes: ['f'] } } })).length === Object.keys(ERROR_CATALOG).length);
 check('the patch renders a pasteable entry', /111: \{/.test(renderCatalogPatch(shaped)) && /fixes: \[/.test(renderCatalogPatch(shaped)));
 check('evidence without the failure is unverified', ledgerEvidence([], { errorCode: 111 }).verified === false);
+const { diffEntry, renderDiff } = await import('../src/promote.mjs');
+const contractDiff = diffEntry({ returnCode: 111, title: 'old', cause: 'c', fixes: ['a'] }, { returnCode: 111, title: 'new', cause: 'c', fixes: ['a'] });
+check('the diff has a stable shape for the panel and the tools', contractDiff.code === 111 && contractDiff.status === 'changed' && Array.isArray(contractDiff.fields) && typeof contractDiff.summary === 'string', contractDiff);
+check('the rendered diff is plain text, not JSON', typeof renderDiff(contractDiff) === 'string' && renderDiff(contractDiff).startsWith('r(111)'));
+const promoteDefinition = lessonTools.find((t) => t.name === 'stata_lesson_promote');
+check('the promote tool advertises the diff', /diff/i.test(promoteDefinition.description), promoteDefinition.description.slice(0, 120));
 
 const stub = { endpoint: 'http://stub', async status() { return {}; }, async execute() { return { success: true, returnCode: 0, output: '', error: '', graphs: [] }; }, async break() {} };
 const registry = createTools({ engine: stub, mode: 'guarded', persistLedger: false });

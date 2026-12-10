@@ -4,7 +4,30 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.0]
+## [0.9.0]
+
+### Added — the review is a diff, not an entry
+
+0.8.0 asked for a decision but showed the proposal in the abstract: `{title, cause,
+fixes}` cannot be judged without knowing what the catalogue says now. The review
+queue, the propose result and the decide result now carry a field-by-field diff.
+
+- **`diffEntry(before, after)` / `renderDiff(diff)`** in `src/promote.mjs`. The
+  baseline is the catalogue as this machine reads it (user tier over builtin), so
+  the diff answers "what changes here", not "what does the package ship".
+  `fixes` is compared as a set: reordering is not a change, rewording is.
+- **Three verdicts**: `new` (no entry for the code), `changed` (would replace the
+  entry), `same` (the catalogue already says this — approving only re-stamps it).
+  The `same` case is deliberately loud: it is the one that stops an approval from
+  being used as a receipt for a proposal that says nothing new.
+- **Where it shows**: `stata_lesson_promote` (propose / list / decide all return
+  `diff` and `diffText`), `stata_lessons {promotions: true}`, and a
+  "What approving this changes" text block in `.stata-copilot/PROMOTIONS.md`, so
+  a maintainer reading files sees the same thing the server returns.
+- Tests 73 → 82 offline checks (new `catalogue diff` section: new-entry diff,
+  changed title/cause, added fix vs kept fix, reorder-is-not-a-change, no-change
+  wording, the tool's `diffText`, and the markdown mirror), 102 → 105 contracts.
+
 
 ### Added — the promotion channel: review, approve, and it becomes the catalogue
 

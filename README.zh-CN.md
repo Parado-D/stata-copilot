@@ -187,7 +187,7 @@ Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过�
 | `stata_job_list` | 某个工作目录下记录过的作业，新的在前。 |
 | `stata_lessons` | 查这个项目自己的心得库（问题→原因→可用片段）：写棘手的 Stata 之前先查；`drafts:true` 把“先失败后成功”的台账记录变成心得草稿；`promotions:true` 看等待批准的目录提案。 |
 | `stata_lesson_add` | 修好一个不显然的问题后立刻记一条，下一次会话就能查到。 |
-| `stata_lesson_promote` | 把一条心得提名为通用目录条目，或批准/驳回提案。批准 `scope:"user"` 写 `~/.stata-copilot/catalog.json`（本机立即生效），批准 `scope:"upstream"` 只产出随下次发版的补丁块。 |
+| `stata_lesson_promote` | 把一条心得提名为通用目录条目，或批准/驳回提案。提名会附一段"与现有目录相比改了什么"的可读 diff；批准 `scope:"user"` 写 `~/.stata-copilot/catalog.json`（本机立即生效），批准 `scope:"upstream"` 只产出随下次发版的补丁块。 |
 
 ## 失败会带诊断，心得会积累
 
@@ -213,11 +213,25 @@ Windows + Stata 18 MP 实测：`node test/pystata.mjs` 13 条断言全部通过�
 ```text
 > stata_lesson_promote { lesson: "l-m4x1-ab2c", scope: "user" }
   pending p-mwz1ti0g-c8a1 · 证据：台账已验证
-  entry: returnCode 111 · "price2 does not exist on auto after sysuse"
+  r(111) — 有改动
+    would replace the current entry
+    title
+      - variable not found (or no variables defined)
+      + price2 does not exist on auto after sysuse
+    cause: 未变 —— the variable you named does not exist
+    fixes
+      = summarize, tab, codebook
+      + stata_profile_data
 
 > stata_lesson_promote { proposal: "p-mwz1ti0g-c8a1", decision: "approve", note: "复现过两次" }
   written: user 层 · ~/.stata-copilot/catalog.json · code 111
 ```
+
+审阅看的就是这张 diff，而不是条目本身。`{title, cause, fixes}` 单看无法判断，真正要回答
+的是"和现在不一样在哪"——所以 diff 以这台机器实际读到的目录为基准（用户层盖过内置层），
+逐字段比对；`fixes` 按集合比：调换顺序不算改动，改一个字才算。没有条目的返回码显示为
+`new`；什么都不改的提案会直接说 `no change`（批准只等于盖个日期和一句备注）。同一段 diff
+也会写进 `.stata-copilot/PROMOTIONS.md`，这样读文件而不是问服务器的维护者同样看得到。
 
 三个层级，差别只在“谁能改”：
 
