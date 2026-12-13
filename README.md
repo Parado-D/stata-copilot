@@ -462,7 +462,7 @@ rule. `examples/paper/analysis/*.do` is the reference; the skeleton is
 * 运行   依赖 10-import.do；可单独 `do 20-clean.do`。
 * =============================================================================
 
-* # Bookmark #2 — 千磅 / Weight in 1000 lbs
+**# 2.0 千磅 / Weight in 1000 lbs
 * 目的：weight 以磅计，系数小到小数点后三位才看得见；换成千磅后系数是
 *       「每多一千磅贵多少美元」，表 2 与图 4 的刻度都更好读。
 * 文献依据：单位变换不改变拟合，只改变系数的量纲（Wooldridge 2020, ch. 2）。
@@ -474,8 +474,9 @@ The six rules:
 
 1. **Header, four fields** — 目的 (what and why here), 产出 (exact files), 文献依据 (source *and* why
    it applies), 运行 (prerequisites).
-2. **Numbered bookmarks** `* # Bookmark #N`, restarting at `#1` in each file; one block = one
-   decision, and the block's 目的 is the first line under the bookmark.
+2. **Chapter headings** `**# N.N 标题`, starting at `1.0` in each file and running in order
+   (`1.0`, `1.1`, `1.2`, `2.0` …); one chapter = one decision, and the chapter's 目的 is the first
+   line under the heading.
 3. **Every generated variable** gets a purpose line and a `label variable` — the label is what a
    published table prints.
 4. **Comments describe intent, never syntax.** If a line needs a comment to explain *what* it does,
@@ -555,6 +556,15 @@ where Stata was looked for instead of failing to boot.
 
 Flags also accept `--flag=value`. Unknown flags are refused rather than ignored, and every option
 in this table is generated into `--help` from the same declaration (`src/config.mjs`).
+
+When the driver never becomes ready, the cause is usually the interpreter, not Stata. A conda
+install whose `numpy` was upgraded past the ABI its compiled dependencies (numba, bottleneck) were
+built against fails inside `import pandas`, which `pystata` touches on the first command. Point
+`--python` at a clean Python 3 and the bridge starts in about two seconds:
+
+```bash
+STATA_COPILOT_PYTHON=/path/to/python node bin/stata-copilot.mjs --doctor
+```
 
 ### Is my installation working?
 

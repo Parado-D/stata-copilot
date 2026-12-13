@@ -21,7 +21,7 @@ log using "../output/logs/30-describe.log", replace text name(describe)
 
 use "../output/auto-clean.dta", clear
 
-* # Bookmark #1 — 表 1：全样本描述 / Table 1, full sample
+**# 1.0 表 1：全样本描述 / Table 1, full sample
 * 目的：count/mean/sd/min/p50/max 六列，够读者判断量纲与偏态，也不至于把表
 *       撑成附录；p50 与 mean 的差就是偏度的直接读数。
 * 文献依据：Jann (2005)；报告规范见 American Journal of Sociology 的表格要求
@@ -33,13 +33,13 @@ esttab using "../output/tables/tab1-descriptives.rtf", replace ///
     title("Table 1. Descriptive statistics") ///
     note("Source: Stata auto.dta, 74 cars. Price in 1978 USD.")
 
-* # Bookmark #2 — 同一张表的机器可读版 / The same table as CSV
+**# 2.0 同一张表的机器可读版 / The same table as CSV
 * 目的：.rtf 给排版，.csv 给复核——两者出自同一次 estpost，不会对不上。
 * 文献依据：同上；可复现性要求见 Gentzkow & Shapiro (2014) §2。
 esttab using "../output/tables/tab1-descriptives.csv", replace ///
     cells("count mean sd min p50 max") noobs nonumber plain
 
-* # Bookmark #3 — 按产地分组 / Distribution by origin
+**# 3.0 按产地分组 / Distribution by origin
 * 目的：全样本均值会掩盖「进口车又重又贵」这一结构，分组后再决定 40-model.do
 *       是否需要交互项；这一步是下一章设定的一部分，不是装饰。
 * 文献依据：先分层描述再建模的做法见 Long (2009) ch. 4。

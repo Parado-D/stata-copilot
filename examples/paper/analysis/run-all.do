@@ -20,7 +20,7 @@ capture log close
 log using "../output/logs/run-all.log", replace text name(all)
 di as txt "run-all started: " c(current_date) " " c(current_time)
 
-* # Bookmark #1 — 顺序执行五个章节 / Run the five chapters in order
+**# 1.0 顺序执行五个章节 / Run the five chapters in order
 * 目的：顺序即依赖（导入→构造→描述→估计→出图），任何一章单独重跑都用同一批
 *       前置产物；某章失败时日志停在那一章，不必翻整份 transcript。
 * 文献依据：Gentzkow & Shapiro (2014) §2。
@@ -30,7 +30,7 @@ do "30-describe.do"
 do "40-model.do"
 do "50-figures.do"
 
-* # Bookmark #2 — 收尾与时间戳 / Close out with a timestamp
+**# 2.0 收尾与时间戳 / Close out with a timestamp
 * 目的：日志末尾有完成时间，才能判断「这份 output/ 是哪次跑出来的」。
 * 文献依据：同上。
 di as txt "run-all finished: " c(current_date) " " c(current_time)

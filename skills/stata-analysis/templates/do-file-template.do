@@ -19,19 +19,19 @@ log using "../output/logs/NN-<step>.log", replace text name(<name>)
 
 use "../data/<source>.dta", clear
 
-* # Bookmark #1 — 这一节要做什么 / What this block does
+**# 1.0 这一节要做什么 / What this block does
 * 目的：为什么需要这一步，它改变了数据的哪个属性。
 * 文献依据：作者 (年份) 出处，以及为什么这样测量合适。
 <command>
 
-* # Bookmark #2 — 生成 <variable> / Build <variable>
+**# 2.0 生成 <variable> / Build <variable>
 * 目的：<variable> 是什么（单位、取值、参照组），由哪个原始变量、按什么规则
 *       得到；它后面会出现在哪张表或哪张图里。
 * 文献依据：<作者 (年份)> 对该测量的用法；若为自定义处理，写明依据。
 gen <variable> = <expression>
 label variable <variable> "<label a reader can read>"
 
-* # Bookmark #3 — 核对 / Verify before moving on
+**# 3.0 核对 / Verify before moving on
 * 目的：先确认这一步的结果（N、缺失、均值、唯一键）再做下一步；
 *       不做事后「怎么对不上」的追查。
 <check command, e.g. count / isid / tabstat>

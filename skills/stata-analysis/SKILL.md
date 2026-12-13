@@ -94,10 +94,10 @@ optional. `skills/stata-analysis/templates/do-file-template.do` is the skeleton,
   *and* one clause saying why that choice applies here. A citation without the "why" is decoration.
 - **运行** — prerequisites and whether the file runs standalone.
 
-**2. Bookmarks — `* # Bookmark #N` number every block.**
+**2. Chapters — `**# N.N 标题` number every block.**
 
 ```stata
-* # Bookmark #2 — 千磅 / Weight in 1000 lbs
+**# 2.0 千磅 / Weight in 1000 lbs
 * 目的：weight 以磅计，系数小到小数点后三位才看得见；换成千磅后系数是
 *       「每多一千磅贵多少美元」，表 2 与图 4 的刻度都更好读。
 * 文献依据：单位变换不改变拟合，只改变系数的量纲（Wooldridge 2020, ch. 2）。
@@ -105,10 +105,11 @@ gen w1000 = weight / 1000
 label variable w1000 "Weight (1000 lbs)"
 ```
 
-Numbering restarts in every file (`#1` is each file's first block). A block is one decision, not
-one command: if you cannot name the block's purpose in a sentence, it is not a block. Bookmarks
-make the file navigable in an editor and, more importantly, make an auditor ask "why is this here?"
-at exactly the points where the answer matters.
+The number is a chapter, not a counter: `1.0` opens the file, `1.1`, `1.2` step inside that
+chapter, `2.0` opens the next one, and the sequence must run in order with no gaps (contracts
+enforces it). A chapter is one decision, not one command: if you cannot name its purpose in a
+sentence, it is not a chapter. The heading makes the file navigable in an editor and, more
+importantly, makes an auditor ask "why is this here?" at exactly the points where the answer matters.
 
 **3. Every generated variable gets a purpose line and a label.**
 

@@ -215,20 +215,37 @@ for (const file of doFiles) {
   check(`${file}: header states 目的/产出/文献依据/运行`,
     headerFields.every((f) => header.includes(f)),
     headerFields.filter((f) => !header.includes(f)));
-  check(`${file}: numbered bookmarks start at #1`, /^\* # Bookmark #1\b/m.test(text));
-  const numbers = [...text.matchAll(/^\* # Bookmark #(\d+)/gm)].map((m) => Number(m[1]));
-  check(`${file}: bookmark numbers are 1..N in order`,
-    numbers.length > 0 && numbers.every((n, i) => n === i + 1), numbers);
-  check(`${file}: every bookmark names its purpose`,
-    [...text.matchAll(/^\* # Bookmark #\d+[^\n]*\n(\*[^\n]*)/gm)].every((m) => m[1].includes('目的')),
+  check(`${file}: chapter numbering starts at 1.0`, /^\*\*# 1\.0\s/m.test(text));
+  const chapters = [...text.matchAll(/^\*\*# (\d+)\.(\d+)\s*(.*)$/gm)]
+    .map((m) => ({ major: Number(m[1]), minor: Number(m[2]), title: m[3].trim() }));
+  check(`${file}: every chapter carries a title`,
+    chapters.length > 0 && chapters.every((c) => c.title.length > 0),
+    chapters.filter((c) => !c.title));
+  // Chapter numbers are read in order: a new major starts a section of the file,
+  // a minor is a step inside it. Skipping is how a reorganisation hides itself.
+  const ordered = chapters.every((c, i) => {
+    if (i === 0) return c.major === 1 && c.minor === 0;
+    const prev = chapters[i - 1];
+    if (c.major === prev.major) return c.minor === prev.minor + 1;
+    return c.major === prev.major + 1 && c.minor === 0;
+  });
+  check(`${file}: chapter numbers run 1.0, 1.1 … 2.0 in order`,
+    ordered, chapters.map((c) => `${c.major}.${c.minor}`));
+  check(`${file}: every chapter names its purpose`,
+    [...text.matchAll(/^\*\*# \d+\.\d+[^\n]*\n(\*[^\n]*)/gm)].every((m) => m[1].includes('目的')),
     file);
+  check(`${file}: the retired # Bookmark form is gone`, !/^\* # Bookmark #\d+/m.test(text));
   // Every generated variable must carry a label within a few lines, or the
   // published table prints a variable name instead of words.
   const genLines = [...text.matchAll(/^(?:gen|egen|generate)\s+(?:\w+\s+)?(\w+)\s*=/gm)].map((m) => m[1]);
   const unlabelled = genLines.filter((v) => !new RegExp(`label variable\\s+${v}\\b`).test(text));
   check(`${file}: every generated variable is labelled`, unlabelled.length === 0, unlabelled);
 }
-check('the do-file template exists', existsSync(join(ROOT, 'skills', 'stata-analysis', 'templates', 'do-file-template.do')));
+const templatePath = join(ROOT, 'skills', 'stata-analysis', 'templates', 'do-file-template.do');
+check('the do-file template exists', existsSync(templatePath));
+const template = existsSync(templatePath) ? readFileSync(templatePath, 'utf8') : '';
+check('the template teaches the chapter form',
+  /^\*\*# 1\.0\s/m.test(template) && !/^\* # Bookmark #\d+/m.test(template));
 
 
 console.log('');

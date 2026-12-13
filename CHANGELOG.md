@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1]
+
+### Changed — chapters, not counters
+
+The do-file convention was two conventions in a trench coat: the README promised
+numbered blocks, the prose said "block", the headings said `# Bookmark #N`, and
+the numbering was a flat `1..N` that could not express a file made of sections.
+A writing convention that cannot say "this belongs under 2" stops being used for
+long scripts, which are exactly the files that need it.
+
+- **`**# N.N 标题` replaces `* # Bookmark #N`** in the template, the reference
+  analysis (`examples/paper/analysis/*.do`, 28 headings), `SKILL.md` rule 2, and
+  both READMEs. `1.0` opens the file, `1.1`/`1.2` step inside it, `2.0` opens the
+  next section; the sequence must run in order with no gaps and every heading
+  names its 目的 on the next line.
+- **The old form is now a contract failure, not a tolerated variant**, so a file
+  copied from an older project fails visibly instead of drifting into a mix.
+- Tests: the do-file section grew from 4 to 5 checks per file (`starts at 1.0`,
+  `every chapter has a title`, `1.0, 1.1 … 2.0 in order`, `names its 目的`,
+  `retired form is gone`). 105 → 116 contracts checks.
+
 ## [0.9.0]
 
 ### Added — the review is a diff, not an entry
